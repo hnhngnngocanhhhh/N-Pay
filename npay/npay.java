@@ -144,6 +144,23 @@ public class npay {
     }
 
     static void showMembers() {
+        long totalBalance = 0;
+        long totalReserved = 0;
+        long totalAvailable = 0;
+
+        for (Member m : members) {
+            totalBalance += m.balance;
+            totalReserved += m.reserved;
+            totalAvailable += m.available();
+        }
+
+        System.out.println("\n===== QUY CHUNG CA NHOM =====");
+        System.out.println(
+            "Tong quy: " + money(totalBalance)
+            + " | Dang khoa: " + money(totalReserved)
+            + " | Kha dung: " + money(totalAvailable)
+        );
+
         System.out.println("\n===== DANH SACH THANH VIEN =====");
 
         for (int i = 0; i < members.size(); i++) {
