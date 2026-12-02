@@ -1,6 +1,7 @@
 {
   "name": "@npay/api",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "bank-access": "node --env-file-if-exists=.env src/bank-access.js",

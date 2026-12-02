@@ -1,6 +1,7 @@
 {
   "name": "@npay/web",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build:public": "node scripts/check-public-config.mjs && vite build",
