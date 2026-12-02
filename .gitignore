@@ -22,3 +22,19 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# N-Pay workspaces
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+legacy/
+design-preview/v2/
+playwright-report/
+test-results/
+# Keep the approved visual references; the interactive mock remains local.
+design-preview/*
+!design-preview/full/
+design-preview/full/*
+!design-preview/full/exports/

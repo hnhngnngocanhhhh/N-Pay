@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: npay-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev --workspace @npay/api
+    startCommand: npm run migrate && npm start --workspace @npay/api
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22.20.0
+      - key: WEB_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: OTP_SECRET
+        generateValue: true

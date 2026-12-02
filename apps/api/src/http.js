@@ -1,0 +1,203 @@
+import express from "express";
+import cors from "cors";
+import { once, check, label, transaction, Problem, uuid } from "./db.js";
+import {
+  home,
+  createGroup,
+  groupView,
+  respondToInvite,
+  joinByCode,
+  command,
+} from "./groups.js";
+import { member } from "./store.js";
+import { allocation } from "./fund.js";
+import { wallet, prepare, submit, syncChain } from "./chain.js";
+import { registrationRoutes, notifyLogin } from "./registration.js";
+import { confirmStatement } from "./bank.js";
+import { findFundByCode, limitFundCodeAttempts } from "./fund-codes.js";
+
+export function createApp(
+  pool,
+  authenticate,
+  { origins = [], rpc, registration } = {},
+) {
+  const app = express();
+  app.disable("x-powered-by");
+  if (process.env.RENDER === "true") app.set("trust proxy", 1);
+  app.use(
+    cors({
+      origin: origins,
+      allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+    }),
+  );
+  app.use(express.json({ limit: "32kb" }));
+  registrationRoutes(app, pool, registration);
+  app.get("/healthz", async (req, res) => {
+    await pool.query("select 1 from npay.groups limit 0");
+    res.json({ status: "ok" });
+  });
+  app.use("/api", async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    const token = req.get("authorization")?.match(/^Bearer ([^ ]+)$/)?.[1];
+    check(token, "Vui lòng đăng nhập.", 401);
+    req.user = await authenticate(token);
+    next();
+  });
+  const write = (fn) => async (req, res) => {
+    const result = await once(
+      pool,
+      req.user.id,
+      req.get("Idempotency-Key"),
+      { path: req.path, body: req.body },
+      (db) => fn(db, req),
+    );
+    res.json(result);
+  };
+  app.get("/api/me", async (req, res) => {
+    notifyLogin(pool, req.user, registration?.mail).catch(() =>
+      console.warn("Login notification unavailable"),
+    );
+    res.json(await home(pool, req.user));
+  });
+  app.post(
+    "/api/profile",
+    write(async (db, r) => {
+      const name = label(r.body.name, "tên hiển thị", 70);
+      await db.query(
+        "insert into npay.settings values($1,$2) on conflict(owner) do update set display_name=excluded.display_name",
+        [r.user.id, name],
+      );
+      // Lock in UUID order to avoid racing a group write and losing its ledger changes.
+      await db.query(
+        "update npay.groups set state=jsonb_set(state,array['members',$1,'name'],to_jsonb($2::text)),revision=revision+1 where id in (select id from npay.groups where (state->'members') ? $1 order by id for update)",
+        [r.user.id, name],
+      );
+      return { name };
+    }),
+  );
+  app.post(
+    "/api/groups",
+    write((db, r) => createGroup(db, r.user, r.body, new Date().toISOString())),
+  );
+  app.post(
+    "/api/invites/accept",
+    write((db, r) => respondToInvite(db, r.user, r.body, true)),
+  );
+  const checkCodeLimit = async (req, res, next) => {
+    await limitFundCodeAttempts(pool, req.user.id);
+    next();
+  };
+  app.post("/api/fund-codes/preview", checkCodeLimit, async (req, res) =>
+    res.json(await findFundByCode(pool, req.user, req.body)),
+  );
+  app.post(
+    "/api/fund-codes/join",
+    checkCodeLimit,
+    write((db, req) => joinByCode(db, req.user, req.body)),
+  );
+  app.post(
+    "/api/invites/decline",
+    write((db, r) => respondToInvite(db, r.user, r.body, false)),
+  );
+  app.get("/api/groups/:gid", async (r, res) =>
+    res.json(
+      await transaction(pool, async (db) => {
+        await db.query(
+          "set transaction isolation level repeatable read read only",
+        );
+        return groupView(db, r.user, r.params.gid);
+      }),
+    ),
+  );
+  app.post("/api/groups/:gid/preview", async (r, res) => {
+    const g = await groupView(pool, r.user, r.params.gid);
+    res.json(allocation(g, r.user.id, r.body.amount));
+  });
+  app.post(
+    "/api/groups/:gid/orders/:order/confirm-statement",
+    write((db, r) =>
+      confirmStatement(db, r.user, r.params.gid, r.params.order, r.body),
+    ),
+  );
+  app.post(
+    "/api/groups/:gid/commands/:kind",
+    write((db, r) => command(db, r.user, r.params.gid, r.params.kind, r.body)),
+  );
+  app.get("/api/groups/:gid/history", async (r, res) => {
+    const gid = r.params.gid;
+    check(uuid(gid), "Mã nhóm không hợp lệ.", 404);
+    const g = (
+      await pool.query("select state from npay.groups where id=$1", [gid])
+    ).rows[0]?.state;
+    check(g, "Không tìm thấy nhóm.", 404);
+    member(g, r.user.id);
+    if (r.query.event) {
+      check(uuid(r.query.event), "Mã biên nhận không hợp lệ.", 422);
+      const e = (
+        await pool.query(
+          "select * from npay.events where group_id=$1 and id=$2",
+          [gid, r.query.event],
+        )
+      ).rows[0];
+      check(e, "Không tìm thấy biên nhận.", 404);
+      return res.json(e);
+    }
+    const offset = Number(r.query.offset || 0);
+    check(
+      Number.isSafeInteger(offset) && offset >= 0,
+      "Trang không hợp lệ.",
+      422,
+    );
+    const keyword = String(r.query.q || "").slice(0, 160);
+    const owner = String(r.query.member || ""),
+      kind = String(r.query.kind || "").slice(0, 64);
+    check(!owner || uuid(owner), "Mã thành viên không hợp lệ.", 422);
+    const rows = (
+      await pool.query(
+        `select id,actor,kind,details,created_at from npay.events
+   where group_id=$1 and ($2='' or strpos(lower(concat_ws(' ',id::text,actor,kind,details::text,changes::text)),lower($2))>0)
+   and ($4='' or actor=$4 or strpos(changes::text,$4)>0) and ($5='' or kind=$5)
+   order by created_at desc,id desc limit 51 offset $3`,
+        [gid, keyword, offset, owner, kind],
+      )
+    ).rows;
+    res.json({ rows: rows.slice(0, 50), more: rows.length > 50 });
+  });
+  app.post(
+    "/api/wallet/:kind",
+    write((db, r) => wallet(db, r.user, r.params.kind, r.body)),
+  );
+  app.post("/api/chain/:id/:action", async (r, res) => {
+    const { id, action } = r.params;
+    if (action === "prepare")
+      return res.json(await prepare(pool, r.user, id, rpc));
+    if (action === "submit")
+      return res.json(await submit(pool, r.user, id, r.body.signed, rpc));
+    check(action === "sync", "Lệnh không tồn tại.", 404);
+    res.json(await syncChain(pool, r.user, id, rpc));
+  });
+  app.use((req, res) =>
+    res.status(404).json({ error: "Không tìm thấy đường dẫn." }),
+  );
+  app.use((err, req, res, next) => {
+    if (err instanceof Problem)
+      return res.status(err.status).json({ error: err.message });
+    if (err.code === "23505")
+      return res.status(409).json({
+        error:
+          "Lệnh, địa chỉ ví hoặc chứng từ đã tồn tại. Kiểm tra lại lịch sử.",
+      });
+    if (err.type === "entity.parse.failed" || err.type === "entity.too.large")
+      return res.status(400).json({ error: "Dữ liệu không hợp lệ." });
+    console.error(
+      "Request failed",
+      req.method,
+      req.route?.path,
+      err.code || err.name,
+    );
+    res
+      .status(503)
+      .json({ error: "Chưa thể đồng bộ. Tra cứu lệnh hiện tại rồi thử lại." });
+  });
+  return app;
+}

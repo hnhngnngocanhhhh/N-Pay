@@ -1,0 +1,4 @@
+legacy/
+design-preview/
+node_modules/
+**/dist/

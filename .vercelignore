@@ -1,0 +1,10 @@
+legacy/
+design-preview/
+*.docx
+apps/api/tests/
+apps/api/src/
+supabase/
+**/.env
+**/.env.local
+**/node_modules/
+**/dist/

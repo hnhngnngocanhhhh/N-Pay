@@ -1,0 +1,167 @@
+.personal-home .page-heading {
+  align-items: center;
+}
+.balance-sheet {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: center;
+  gap: 32px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 24px 28px;
+  margin-bottom: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.balance-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+}
+.balance-label select {
+  width: auto;
+  min-height: 28px;
+  padding: 2px 6px;
+}
+.balance-lead > strong {
+  display: block;
+  color: var(--brand);
+  font-size: clamp(30px, 3.2vw, 44px);
+  letter-spacing: -0.04em;
+  line-height: 1.25;
+}
+.balance-parts {
+  border-left: 1px solid var(--line);
+  padding-left: 28px;
+  margin: 0;
+}
+.balance-parts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+}
+.balance-parts dt,
+.fund-code-caption {
+  color: var(--muted);
+}
+.balance-parts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.dashboard-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(265px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.fund-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fund-list li + li {
+  border-top: 1px solid var(--line);
+}
+.fund-list a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 17px 20px;
+  color: inherit;
+}
+.fund-list a:hover {
+  background: var(--soft);
+  text-decoration: none;
+}
+.fund-initial {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: var(--brand-tint);
+  color: var(--brand-hover);
+  border-radius: 5px;
+  font-size: 18px;
+}
+.fund-identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fund-identity small,
+.fund-amount small {
+  display: block;
+}
+.fund-amount {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.open-fund {
+  color: var(--muted);
+  font-size: 20px;
+}
+.dashboard-invites {
+  margin-top: 24px;
+}
+.dashboard-columns > div > .panel + .panel {
+  margin-top: 16px;
+}
+.room-input,
+.code-strip output {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+}
+.room-input {
+  font-size: 19px;
+}
+.fund-match {
+  margin: 8px 0 2px;
+  overflow-wrap: anywhere;
+  font-size: 20px;
+}
+.fund-code-caption {
+  font-size: 13px;
+}
+.code-strip {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 12px 0;
+}
+.code-strip output {
+  font-size: 24px;
+  user-select: all;
+}
+.fund-code-link {
+  display: inline-block;
+  font-size: 13px;
+  margin-top: 5px;
+}
+@media (max-width: 720px) {
+  .dashboard-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .personal-home:not(.has-funds) .dashboard-columns > .panel {
+    grid-row: 1;
+  }
+  .balance-sheet {
+    grid-template-columns: 1fr;
+    padding: 18px;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .balance-parts {
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 9px 0 0;
+  }
+  .fund-list a {
+    gap: 9px;
+    padding: 13px;
+  }
+}
