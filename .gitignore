@@ -38,3 +38,4 @@ design-preview/*
 !design-preview/full/
 design-preview/full/*
 !design-preview/full/exports/
+.vercel/
