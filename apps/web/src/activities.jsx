@@ -152,13 +152,7 @@ export function ActivityForm({ a }) {
                   defaultValue={fields.purpose}
                 />
               </Field>
-              <Field
-                label={
-                  tr("Tổng chi (") +
-                  (g.currency === "DEV" ? "lamport" : tr("VNĐ")) +
-                  ")"
-                }
-              >
+              <Field label={tr("Tổng chi (") + tr("VNĐ") + ")"}>
                 <input
                   name="total"
                   type="number"
@@ -168,13 +162,7 @@ export function ActivityForm({ a }) {
                   defaultValue={fields.total}
                 />
               </Field>
-              <Field
-                label={
-                  g.currency === "DEV"
-                    ? tr("Ví nhận Devnet")
-                    : tr("Tên người hưởng, ngân hàng và số tài khoản")
-                }
-              >
+              <Field label={tr("Tên người hưởng, ngân hàng và số tài khoản")}>
                 <input
                   name="recipient"
                   required
@@ -417,11 +405,9 @@ export function Activity({ a, view }) {
         <Panel title={tr("Kiểm tra lệnh chi")}>
           {terms}
           <Notice>
-            {g.currency === "DEV"
-              ? tr("Ví giữ quỹ ký đúng lệnh trên Solana Devnet.")
-              : tr(
-                  "Người giữ quỹ chuyển đúng số tiền và nội dung lệnh. Khoản giữ được duy trì đến khi đối soát sao kê.",
-                )}
+            {tr(
+              "Người giữ quỹ chuyển đúng số tiền và nội dung lệnh. Khoản giữ được duy trì đến khi đối soát sao kê.",
+            )}
           </Notice>
           <Feedback task={task} />
           <div className="actions">

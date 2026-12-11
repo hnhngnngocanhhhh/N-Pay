@@ -10,24 +10,15 @@ import "./dashboard.css";
 export function Dashboard() {
   const { home } = useApp();
   const { user, invites } = home;
-  const groups = home.groups.filter(g=>!g.is_trip);
-  const [selected, setSelected] = useState("VND");
+  const groups = home.groups.filter((g) => !g.is_trip);
   const [showAll, setShowAll] = useState(false);
   const pending = groups
     .flatMap((group) => group.tasks.map((task) => ({ ...task, group })))
     .sort(
       (a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id),
     );
-  const currencies = [...new Set(groups.map((g) => g.currency))]
-    .sort()
-    .reverse();
-  const currency = currencies.includes(selected)
-    ? selected
-    : currencies[0] || "VND";
-  const scope = groups.filter((g) => g.currency === currency);
-  const balance = scope.reduce((sum, g) => sum + g.me.balance, 0);
-  const held = scope.reduce((sum, g) => sum + g.held, 0);
-  const money = (n) => funds(n, { currency });
+  const balance = groups.reduce((sum, g) => sum + g.me.balance, 0);
+  const held = groups.reduce((sum, g) => sum + g.held, 0);
   return (
     <div
       className={groups.length ? "personal-home has-funds" : "personal-home"}
@@ -42,34 +33,20 @@ export function Dashboard() {
         <div className="balance-lead">
           <div className="balance-label">
             <span>{tr("Số dư của tôi")}</span>
-            {currencies.length > 1 && (
-              <select
-                aria-label={tr("Đơn vị tổng quan")}
-                value={currency}
-                onChange={(e) => setSelected(e.target.value)}
-              >
-                {currencies.map((c) => (
-                  <option key={c} value={c}>
-                    {c === "VND" ? "VNĐ" : "Devnet"}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
-          <strong>{money(balance)}</strong>
+          <strong>{funds(balance)}</strong>
           <small>
-            {scope.length}{" "}
-            {currency === "VND" ? tr("quỹ VNĐ") : tr("quỹ Devnet")}
+            {groups.length} {tr("quỹ VNĐ")}
           </small>
         </div>
         <dl className="balance-parts">
           <div>
             <dt>{tr("Khả dụng")}</dt>
-            <dd>{money(balance - held)}</dd>
+            <dd>{funds(balance - held)}</dd>
           </div>
           <div>
             <dt>{tr("Đang giữ cho hoạt động")}</dt>
-            <dd>{money(held)}</dd>
+            <dd>{funds(held)}</dd>
           </div>
         </dl>
       </section>

@@ -167,7 +167,7 @@ export function NewTrip() {
               required
               maxLength={90}
               name="name"
-              placeholder={tr("Ví dụ: Đà Lạt cuối tuần")}
+              placeholder={tr("Nhập tên chuyến đi")}
             />
           </Field>
         </Form>

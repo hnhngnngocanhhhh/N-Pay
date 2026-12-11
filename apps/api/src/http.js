@@ -12,7 +12,6 @@ import {
 } from "./groups.js";
 import { member } from "./store.js";
 import { allocation } from "./fund.js";
-import { wallet, prepare, submit, syncChain } from "./chain.js";
 import { registrationRoutes, notifyLogin } from "./registration.js";
 import { confirmStatement } from "./bank.js";
 import { findFundByCode, limitFundCodeAttempts } from "./fund-codes.js";
@@ -22,7 +21,6 @@ export function createApp(
   authenticate,
   {
     origins = [],
-    rpc,
     registration,
     sepay = sepayConnections(),
     defer = () => {},
@@ -183,7 +181,10 @@ export function createApp(
     const gid = r.params.gid;
     check(uuid(gid), "Mã nhóm không hợp lệ.", 404);
     const g = (
-      await pool.query("select state from npay.groups where id=$1", [gid])
+      await pool.query(
+        "select state from npay.groups where id=$1 and state->>'currency'='VND'",
+        [gid],
+      )
     ).rows[0]?.state;
     check(g, "Không tìm thấy nhóm.", 404);
     member(g, r.user.id);
@@ -218,19 +219,6 @@ export function createApp(
       )
     ).rows;
     res.json({ rows: rows.slice(0, 50), more: rows.length > 50 });
-  });
-  app.post(
-    "/api/wallet/:kind",
-    write((db, r) => wallet(db, r.user, r.params.kind, r.body)),
-  );
-  app.post("/api/chain/:id/:action", async (r, res) => {
-    const { id, action } = r.params;
-    if (action === "prepare")
-      return res.json(await prepare(pool, r.user, id, rpc));
-    if (action === "submit")
-      return res.json(await submit(pool, r.user, id, r.body.signed, rpc));
-    check(action === "sync", "Lệnh không tồn tại.", 404);
-    res.json(await syncChain(pool, r.user, id, rpc));
   });
   app.use((req, res) =>
     res.status(404).json({ error: "Không tìm thấy đường dẫn." }),

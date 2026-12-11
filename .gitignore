@@ -30,12 +30,8 @@ dist/
 .env.*
 !.env.example
 legacy/
-design-preview/v2/
+design-preview/
+docs/demo/
 playwright-report/
 test-results/
-# Keep the approved visual references; the interactive mock remains local.
-design-preview/*
-!design-preview/full/
-design-preview/full/*
-!design-preview/full/exports/
 .vercel/

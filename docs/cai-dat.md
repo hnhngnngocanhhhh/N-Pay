@@ -10,7 +10,6 @@
 | Đăng ký, đăng nhập, tạo và tham gia chuyến đi | Một dự án **Supabase** cho PostgreSQL và Auth, một hộp thư Gmail có mật khẩu ứng dụng hoặc tài khoản Resend có tên miền gửi thư đã xác minh, cùng một hộp thư nhận được OTP. |
 | Chạy bộ kiểm thử | Node.js, npm và Google Chrome cho kiểm thử trình duyệt. Bộ test tự tạo PostgreSQL tạm và dùng dịch vụ email thử. |
 | Đối soát sổ quỹ VNĐ cũ | Tài khoản ngân hàng giữ quỹ và người được cấp quyền đối soát sao kê của tài khoản đó. |
-| Thử luồng quỹ Web3 cũ | Ví Phantom trên **Solana Devnet** và SOL thử cho khoản chuyển cùng phí mạng. |
 | Cho người khác truy cập website | Frontend trên **Vercel**, API trên **Render**, cùng Supabase và dịch vụ gửi thư đã cấu hình. |
 
 ## 1. Xem trang chủ trong vài phút
@@ -57,7 +56,7 @@ Trên Windows, chạy `./scripts/connect-gmail.ps1` trong PowerShell để nhậ
 | `OTP_SECRET` | Chuỗi ngẫu nhiên riêng ít nhất 32 ký tự dùng để xác minh OTP. |
 | `PORT`, `WEB_ORIGIN` | Giữ giá trị trong tệp mẫu cho local. API dùng cổng `3001` và cho phép web ở cổng `5173`. |
 | `DATABASE_CA` | Tùy chọn. Điền CA dạng PEM nếu endpoint DB cần chứng chỉ riêng. |
-| `SOLANA_RPC_URL`, `BANK_OPERATOR` | RPC Devnet có mặc định. Chỉ cần đặt `BANK_OPERATOR` trên máy vận hành khi dùng lệnh đối soát hoặc cấp quyền. |
+| `BANK_OPERATOR` | Tên người vận hành trên máy dùng để đối soát sao kê hoặc cấp quyền đối soát. |
 
 Để tạo `OTP_SECRET` trên Windows, chạy lệnh dưới rồi dán kết quả từ clipboard vào `apps/api/.env`. Hai tệp cấu hình thật đã được Git bỏ qua.
 
@@ -132,7 +131,7 @@ Mở [API health check](http://localhost:3001/healthz). Kết quả `{"status":"
 
 ### Sổ quỹ trả trước đã có từ phiên bản cũ
 
-Các nhóm VNĐ và Devnet hiện có vẫn mở được trong mục sổ quỹ trước đây để tra cứu và xử lý nghĩa vụ cũ.
+Mở **Sổ quỹ nhóm và lời mời** để tạo quỹ VNĐ hoặc xem số dư và các khoản cần đối soát của quỹ đã tham gia.
 
 - **Quỹ VNĐ.** Tiền thật nằm trong tài khoản ngân hàng mà nhóm chọn. N-Pay ghi sổ số dư riêng theo thành viên. Thành viên nạp đủ 300.000 ₫ để kích hoạt lần đầu. Số khả dụng bằng số đã ghi sổ trừ phần đang giữ.
 - **Hoạt động chung.** Người tạo chọn ít nhất hai thành viên đã kích hoạt. Mỗi người duyệt phần của mình. Đổi số tiền, người nhận, mục đích hoặc danh sách tham gia sẽ tạo phiên bản cần duyệt lại. Khi chốt, API kiểm tra tất cả phần khả dụng trong cùng một giao dịch DB.
@@ -156,15 +155,6 @@ Hai lệnh cuối dành cho đối soát bằng CLI. Chỉ ghi `confirmed` sau k
 
 </details>
 
-<details>
-<summary><strong>Solana Devnet · Cách xác minh giao dịch thử</strong></summary>
-
-Nhóm có thể chọn lamport trên Devnet khi tạo quỹ. Trần là 300.000 lamport mỗi người, tương ứng 0,0003 SOL. Thành viên liên kết Phantom bằng chữ ký trên thông điệp có thời hạn 5 phút. Khi chuyển, người giữ ví kiểm tra người nhận, số lamport, memo và phí trước khi ký. API lưu giao dịch đã ký trước khi phát và kiểm tra bằng chứng ở mức `finalized` trước khi ghi sổ. Ví nguồn cần đủ SOL thử cho cả số chuyển lẫn phí.
-
-Sổ số dư nằm ở PostgreSQL. Phần Web3 của dự án gồm xác thực quyền kiểm soát ví và xác minh giao dịch Devnet. [Chi tiết luồng ví](ban-giao.md)
-
-</details>
-
 ## 5. Chạy kiểm thử
 
 Chạy các lệnh tại thư mục gốc sau `npm ci`.
@@ -179,7 +169,7 @@ Email và phiên đăng nhập trong kiểm thử trình duyệt dùng dịch v�
 
 ## 6. Đưa lên môi trường công khai
 
-**Chạy cả web và API trên Vercel.** Đặt `VITE_API_URL=/`, hai biến Supabase công khai của web và các biến máy chủ ở phần 2 trong môi trường Production của dự án. Đặt `WEB_ORIGIN` thành origin HTTPS chính thức. Hàm `api/router.js` phục vụ `/api/*` và `/healthz`. Chạy migration cho DB đích trước khi phát hành. Kiểm tra `/healthz`, trang đăng ký và luồng gửi OTP trên domain công khai. Với lệnh Solana Devnet cũ, dùng chức năng tra cứu trong ứng dụng để cập nhật trạng thái khi chạy trên Vercel.
+**Chạy cả web và API trên Vercel.** Đặt `VITE_API_URL=/`, hai biến Supabase công khai của web và các biến máy chủ ở phần 2 trong môi trường Production của dự án. Đặt `WEB_ORIGIN` thành origin HTTPS chính thức. Hàm `api/router.js` phục vụ `/api/*` và `/healthz`. Chạy migration cho DB đích trước khi phát hành. Kiểm tra `/healthz`, trang đăng ký và luồng gửi OTP trên domain công khai.
 
 **Chạy API riêng trên Render.** Khi tách API ra khỏi Vercel, dùng các thiết lập dưới đây.
 

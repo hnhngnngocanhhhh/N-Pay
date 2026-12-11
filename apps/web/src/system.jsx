@@ -18,87 +18,11 @@ import {
   useTask,
 } from "./ui";
 
-export function Profile({ wallet = false }) {
+export function Profile() {
   const { home, refresh } = useApp(),
     task = useTask(),
     [note, setNote] = useState(""),
     nav = useNavigate();
-  async function connect() {
-    const provider = window.phantom?.solana;
-    if (!provider)
-      throw Error(tr("Cần mở trang bằng trình duyệt có ví Phantom."));
-    const { publicKey } = await provider.connect();
-    const address = publicKey.toString();
-    const { message } = await api("/wallet/challenge", { address });
-    const signed = await provider.signMessage(
-      new TextEncoder().encode(message),
-      "utf8",
-    );
-    await api("/wallet/verify", {
-      signature: btoa(String.fromCharCode(...signed.signature)),
-    });
-    await refresh();
-  }
-  if (wallet)
-    return (
-      <>
-        <Heading title={tr("Ví của tôi")} sub={home.user.name} />
-        <div className="columns balanced">
-          <Panel
-            title={
-              home.wallet ? tr("Ví đã liên kết") : tr("Liên kết ví Solana")
-            }
-          >
-            {home.wallet ? (
-              <Details
-                rows={[
-                  [tr("Địa chỉ"), home.wallet.address],
-                  [tr("Đã xác minh"), time(home.wallet.verified_at)],
-                ]}
-              />
-            ) : (
-              <p>
-                {tr(
-                  "Kết nối Phantom rồi ký thông điệp để chứng minh quyền kiểm soát ví.",
-                )}
-              </p>
-            )}
-            <Feedback task={task} />
-            <div className="actions">
-              <Button disabled={task.busy} onClick={() => task.run(connect)}>
-                {home.wallet
-                  ? tr("Xác minh ví thay thế")
-                  : tr("Kết nối Phantom")}
-              </Button>
-              {home.wallet && (
-                <Button
-                  danger
-                  disabled={task.busy}
-                  onClick={() =>
-                    task.run(async () => {
-                      await api("/wallet/remove", {});
-                      await refresh();
-                    })
-                  }
-                >
-                  {tr("Gỡ liên kết ví")}
-                </Button>
-              )}
-            </div>
-          </Panel>
-          <Panel title={tr("Mạng và tài sản")}>
-            <Details
-              rows={[
-                [tr("Mạng"), "Solana Devnet"],
-                [tr("Tài sản"), tr("SOL thử nghiệm")],
-                [tr("Đơn vị sổ"), "Lamport"],
-                [tr("Phí mạng"), tr("Ví ký thanh toán")],
-              ]}
-            />
-          </Panel>
-        </div>
-      </>
-    );
   return (
     <div className="narrow">
       <Heading title={tr("Tài khoản của tôi")} />
@@ -127,9 +51,6 @@ export function Profile({ wallet = false }) {
         </Form>
         <div className="actions">
           <Link to="/reset-password">{tr("Đổi mật khẩu")}</Link>
-          {home.groups.some((g) => g.currency === "DEV") && (
-            <Link to="/wallet">{tr("Ví Solana của tôi →")}</Link>
-          )}
           <Button
             secondary
             onClick={() =>

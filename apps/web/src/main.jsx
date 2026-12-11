@@ -86,17 +86,19 @@ function Page({ path, g }) {
   if (root === "new") return <NewTrip />;
   if (root === "funds") return <Dashboard />;
   if (root === "legacy-new") return <CreateFund />;
-  if (root === "profile" || root === "wallet")
-    return <Profile wallet={root === "wallet"} />;
+  if (root === "wallet") return <Navigate replace to="/funds" />;
+  if (root === "profile") return <Profile />;
   if (root === "g" && g) {
     if (g.trip) {
       if (!section) return <TripOverview />;
       if (section === "debts") return <TripDebts />;
       if (section === "summary") {
         if (!item) return <TripSummary />;
-        return Object.hasOwn(g.members, item)
-          ? <MemberStatement memberId={item} />
-          : <Navigate replace to={"/g/" + g.id + "/summary"} />;
+        return Object.hasOwn(g.members, item) ? (
+          <MemberStatement memberId={item} />
+        ) : (
+          <Navigate replace to={"/g/" + g.id + "/summary"} />
+        );
       }
       if (section === "bills" && item === "new" && !g.trip.closed)
         return <BillForm />;
@@ -127,7 +129,7 @@ function Page({ path, g }) {
       return <Loans l={g.loans[item]} create={item === "new"} />;
     if (section === "orders") {
       const o = g.orders.find((o) => o.id === item);
-      if (o) return <Order o={o} chain={sub === "sign"} />;
+      if (o) return <Order o={o} />;
     }
     if (section === "history") return <History id={item} />;
   }
@@ -173,8 +175,7 @@ function Workspace({ homeRead, gid, path, uid }) {
     },
   };
   const legacy =
-    (gid && g && !g.trip) ||
-    ["/funds", "/legacy-new", "/wallet"].includes(path);
+    (gid && g && !g.trip) || ["/funds", "/legacy-new"].includes(path);
   const links = legacy
     ? [
         [tr("Tổng quan cá nhân"), "/funds"],
@@ -184,10 +185,7 @@ function Workspace({ homeRead, gid, path, uid }) {
               [tr("Khoản vay"), base + "/loans"],
               [tr("Lịch sử"), base + "/history"],
             ]
-          : [
-              [tr("Tham gia quỹ"), "/join"],
-              [tr("Ví của tôi"), "/wallet"],
-            ]),
+          : [[tr("Tham gia quỹ"), "/join"]]),
       ]
     : [
         [tr("Chuyến đi của tôi"), "/"],
@@ -271,9 +269,7 @@ function Workspace({ homeRead, gid, path, uid }) {
       <footer className="footer">
         <span>N-Pay</span>
         <span>
-          {g?.currency === "DEV"
-            ? tr("Solana Devnet · Tài sản thử nghiệm")
-            : tr(legacy ? "Sổ quỹ cá nhân theo nhóm" : "Chi phí chuyến đi")}
+          {tr(legacy ? "Sổ quỹ cá nhân theo nhóm" : "Chi phí chuyến đi")}
         </span>
       </footer>
     </Context.Provider>

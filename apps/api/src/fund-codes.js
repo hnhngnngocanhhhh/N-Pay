@@ -30,7 +30,7 @@ export async function findFundByCode(db, user, body, joining = false) {
        g.state->'members'->(g.state->>'owner')->>'status' as owner_status,
        g.state->'members'->$2::text as me
      from npay.fund_codes c join npay.groups g on g.id=c.group_id
-     where c.code=$1 and c.revoked_at is null`,
+     where c.code=$1 and c.revoked_at is null and g.state->>'currency'='VND'`,
       [code, user.id],
     )
   ).rows[0];

@@ -55,9 +55,7 @@ export function JoinFund({ initialCode = "", trip = false }) {
           <p>
             {preview.mode === "trip"
               ? tr("Chia chi phí theo món")
-              : preview.currency === "VND"
-                ? tr("Quỹ VNĐ")
-                : tr("Quỹ Solana Devnet")}
+              : tr("Quỹ VNĐ")}
           </p>
           <p className="fund-code-caption">
             {preview.joined
@@ -119,7 +117,7 @@ export function JoinFund({ initialCode = "", trip = false }) {
               autoComplete="off"
               required
               value={input}
-              placeholder="000 000 000"
+              placeholder={tr("Nhập mã 9 chữ số")}
               maxLength={16}
               onChange={(e) => {
                 setInput(e.target.value);

@@ -179,11 +179,7 @@ export function Fund({ deposit = false, leave = false }) {
               }
             >
               <Field
-                label={
-                  tr("Số tiền (") +
-                  (g.currency === "DEV" ? "lamport" : tr("VNĐ")) +
-                  ")"
-                }
+                label={tr("Số tiền (") + tr("VNĐ") + ")"}
                 hint={tr("Hạn mức mỗi người ") + money(300000)}
               >
                 <input
@@ -305,45 +301,22 @@ export const orderNames = {
   refund: tr("Hoàn vốn"),
   return: tr("Hoàn về nguồn"),
 };
-export function Order({ o, chain = false }) {
-  const { g, base, home, reload, cmd, uid } = useApp(),
+export function Order({ o }) {
+  const { g, base, reload, cmd, uid } = useApp(),
     task = useTask(),
-    [prepared, setPrepared] = useState(null),
     [allocation, setAllocation] = useState(null);
-  const url = base + "/orders/" + o.id,
-    bank = o.terms.recipient,
-    dev = g.currency === "DEV";
+  const bank = o.terms.recipient;
   const nav = useNavigate(),
     returnOrder = g.orders.find(
       (x) => x.terms.returnFor === o.id && x.status !== "failed",
     );
-  async function prepare() {
-    setPrepared(await api("/chain/" + o.id + "/prepare", {}));
-  }
-  async function sign() {
-    const provider = window.phantom?.solana;
-    if (!provider) throw Error(tr("Hãy mở trang bằng trình duyệt có Phantom."));
-    await provider.connect();
-    if (provider.publicKey.toString() !== o.terms.source)
-      throw Error(tr("Phantom đang dùng ví khác với ví nguồn."));
-    const { Transaction } = await import("@solana/web3.js");
-    const raw = Uint8Array.from(atob(prepared.tx), (c) => c.charCodeAt(0));
-    const signed = await provider.signTransaction(Transaction.from(raw));
-    const encoded = btoa(String.fromCharCode(...signed.serialize()));
-    await api("/chain/" + o.id + "/submit", { signed: encoded });
-    setPrepared(null);
-    await reload();
-  }
   const recipient =
     typeof bank === "string"
       ? bank
       : [bank.bank, bank.account, bank.holder].join(" · ");
   return (
     <div className="narrow">
-      <Heading
-        title={chain ? tr("Xác nhận giao dịch Devnet") : orderNames[o.kind]}
-        sub={g.name}
-      />
+      <Heading title={orderNames[o.kind]} sub={g.name} />
       <Panel>
         <div className="result">
           <span
@@ -368,53 +341,23 @@ export function Order({ o, chain = false }) {
             [tr("Mã lệnh"), o.id],
             [tr("Người lập"), g.members[o.member].name],
             [tr("Thời điểm"), time(o.created_at)],
-            [
-              tr("Kênh"),
-              dev
-                ? tr("Solana Devnet · SOL thử nghiệm")
-                : tr("Chuyển khoản ngân hàng"),
-            ],
+            [tr("Kênh"), tr("Chuyển khoản ngân hàng")],
             [tr("Người nhận"), recipient],
-            ...(!dev
-              ? [[tr("Nội dung chuyển khoản"), o.terms.bankMemo || o.id]]
-              : []),
-            ...(dev ? [[tr("Ví nguồn"), o.terms.source]] : []),
-            ...(prepared ? [[tr("Phí mạng"), prepared.fee + " lamport"]] : []),
+            [tr("Nội dung chuyển khoản"), o.terms.bankMemo || o.id],
             ...(o.bank_reference ? [[tr("Mã sao kê"), o.bank_reference]] : []),
-            ...(o.signature
-              ? [
-                  [
-                    tr("Chữ ký"),
-                    <a
-                      href={
-                        "https://explorer.solana.com/tx/" +
-                        o.signature +
-                        "?cluster=devnet"
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {o.signature}
-                    </a>,
-                  ],
-                ]
-              : []),
           ]}
         />
-        {!dev &&
-          o.kind === "deposit" &&
-          o.member === uid &&
-          o.status === "pending" && <DepositQR order={o} />}
+        {o.kind === "deposit" && o.member === uid && o.status === "pending" && (
+          <DepositQR order={o} />
+        )}
         {o.status === "pending" && (
           <Notice>
-            {dev
-              ? tr("Chữ ký được đối chiếu ở trạng thái finalized.")
-              : tr(
-                  "Dùng đúng nội dung chuyển khoản của lệnh. Số dư được cập nhật sau khi đối chiếu sao kê.",
-                )}
+            {tr(
+              "Dùng đúng nội dung chuyển khoản của lệnh. Số dư được cập nhật sau khi đối chiếu sao kê.",
+            )}
           </Notice>
         )}
-        {g.canReconcile && !dev && o.status === "pending" && (
+        {g.canReconcile && o.status === "pending" && (
           <StatementForm order={o} />
         )}
         {o.status === "review" && (
@@ -500,32 +443,11 @@ export function Order({ o, chain = false }) {
           <Link to={base + "/history?q=" + o.id}>
             {tr("Lịch sử & biên nhận")}
           </Link>
-          {dev &&
-            o.status === "pending" &&
-            !o.signature &&
-            (home.wallet?.address === o.terms.source ||
-              (o.kind !== "deposit" && g.owner === uid)) &&
-            (chain ? (
-              <Button
-                disabled={task.busy}
-                onClick={() => task.run(prepared ? sign : prepare)}
-              >
-                {prepared ? tr("Ký bằng Phantom") : tr("Lấy giao dịch và phí")}
-              </Button>
-            ) : (
-              <Button to={url + "/sign"}>{tr("Kiểm tra và ký")}</Button>
-            ))}
           {o.status === "pending" && (
             <Button
               secondary
               disabled={task.busy}
-              onClick={() =>
-                task.run(async () => {
-                  if (dev && o.signature)
-                    await api("/chain/" + o.id + "/sync", {});
-                  await reload();
-                })
-              }
+              onClick={() => task.run(reload)}
             >
               {tr("Tra cứu kết quả")}
             </Button>

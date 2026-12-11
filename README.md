@@ -14,23 +14,20 @@
   <a href="LICENSE">MIT license</a>
 </p>
 
-[![N-Pay landing page for tracking expenses on a group trip](docs/images/landing-cover.png)](docs/images/landing-desktop.png)
-
 <p align="center">
-  <a href="docs/images/landing-desktop.png">Full desktop screenshot</a> &nbsp;·&nbsp;
-  <a href="docs/images/landing-mobile.png">Mobile screenshot</a>
+  <a href="https://nnn-pay.cv">Open N-Pay</a>
 </p>
 
 ## How it works
 
 1. **Create a trip and share its nine-digit code.** Members can start adding receipts immediately. Each person can set a private VND budget and track the amount left or overspent.
 2. **Photograph or upload a receipt.** Vietnamese OCR uses Tesseract.js and a bundled neural text recognition model on the device. Check the item names, line amounts and printed total, select who paid the merchant and who attended, then share the receipt. Manual entry is also available. Members can reopen the saved image.
-3. **Each attendee claims their own items.** Split a shared dish equally or enter how many units each person took. For a line with three coffees, one friend can claim two and another can claim one. The bill posts once everyone has responded and all items and portions have been claimed. Surcharges and discounts are allocated proportionally in whole dong. The home screen links directly to receipts that need your attention.
+3. **Each attendee claims their own items.** Split a shared dish equally or enter how many units each person took. The bill posts once everyone has responded and all items and portions have been claimed. Surcharges and discounts are allocated proportionally in whole dong. The home screen links directly to receipts that need your attention.
 4. **Repay at your own pace.** N-Pay offsets advances between each pair. For a SePay-connected recipient, create an instalment QR and transfer with its memo. Each verified incoming transfer updates the remaining debt automatically. Cash and transfers to unconnected accounts use recipient confirmation.
 
-For example, Bình owes An VND 60,000 for coffee and gives An VND 20,000. After An confirms receipt and a later dinner adds VND 80,000 to Bình's share, Bình has spent **VND 140,000** and still owes An **VND 120,000**. Ending a trip closes it to new bills and keeps repayments available.
+Ending a trip closes it to new bills and keeps repayments available.
 
-In **Trip balances**, a verified receiving account can accept SePay repayments. One QR for VND 50,000 can receive two bank credits of VND 30,000 and VND 20,000. Duplicate webhook deliveries count once. Excess or late transfers go to the recipient for review. [SePay setup and testing (Vietnamese)](docs/sepay.md)
+In **Trip balances**, a verified receiving account can accept SePay repayments. Each incoming bank credit is matched to its repayment memo. Duplicate webhook deliveries count once. Excess or late transfers go to the recipient for review. [SePay setup and testing (Vietnamese)](docs/sepay.md)
 
 Trip creators can rename trips and copy a join link that survives sign-in. Search trips and receipts with or without Vietnamese accents, and filter by status. Before a receipt is finalized, its author or payer can correct the items, attendees, totals and photo. Saving clears previous claims and asks everyone to choose again; concurrent edits are checked against the receipt version, and the previous content is retained in the audit log.
 

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { locked, member, record } from "./store.js";
-import { PublicKey } from "@solana/web3.js";
 import { check, label, uuid } from "./db.js";
 import {
   abandon,
@@ -21,15 +20,6 @@ import {
   reviewSepay,
 } from "./sepay.js";
 
-export function publicKey(value) {
-  try {
-    const key = new PublicKey(value);
-    check(key.toBase58() === value, "Địa chỉ không chuẩn.");
-    return value;
-  } catch {
-    check(false, "Địa chỉ Solana không hợp lệ.", 422);
-  }
-}
 async function nameFor(db, user) {
   const row = (
     await db.query("select display_name from npay.settings where owner=$1", [
@@ -40,24 +30,24 @@ async function nameFor(db, user) {
 }
 export async function createGroup(db, user, p, now) {
   const isTrip = p.mode === "trip";
-  const currency = isTrip ? "VND" : p.currency;
-  check(["VND", "DEV"].includes(currency), "Đơn vị quỹ không hợp lệ.", 422);
-  const bank =
-    currency === "VND" && !isTrip
-      ? {
-          bank: label(p.bank, "ngân hàng"),
-          account: label(p.account, "số tài khoản", 40),
-          holder: label(p.holder, "chủ tài khoản"),
-        }
-      : null;
-  const treasury = currency === "DEV" ? publicKey(p.treasury) : null;
+  check(
+    p.currency === "VND" || (isTrip && p.currency === undefined),
+    "Đơn vị quỹ không hợp lệ.",
+    422,
+  );
+  const bank = !isTrip
+    ? {
+        bank: label(p.bank, "ngân hàng"),
+        account: label(p.account, "số tài khoản", 40),
+        holder: label(p.holder, "chủ tài khoản"),
+      }
+    : null;
   const g = {
     id: randomUUID(),
     name: label(p.name, "tên nhóm", 90),
     owner: user.id,
-    currency,
+    currency: "VND",
     bank,
-    treasury,
     created: now,
     members: { [user.id]: newMember(user.id, await nameFor(db, user)) },
     activities: {},
@@ -102,7 +92,7 @@ export async function home(db, user) {
     where p->>'to'=$1 and p->>'status' in ('pending','bank_review')
   ) t) as tasks,
  (select count(*)::int from jsonb_each(state->'members') m where m.value->>'status'<>'left') as count
- from npay.groups where (state->'members') ? $1 and state->'members'->$1::text->>'status'<>'left'
+ from npay.groups where state->>'currency'='VND' and (state->'members') ? $1 and state->'members'->$1::text->>'status'<>'left'
  order by created_at desc,id`,
       [user.id],
     )
@@ -110,24 +100,16 @@ export async function home(db, user) {
   const invites = (
     await db.query(
       `select i.id,g.state->>'name' name,i.expires from npay.invites i
-       join npay.groups g on g.id=i.group_id where i.email=lower($1)
+       join npay.groups g on g.id=i.group_id where g.state->>'currency'='VND' and i.email=lower($1)
        and i.accepted_at is null and i.closed_at is null and i.expires>now()
        and coalesce(g.state->'members'->$2::text->>'status','left')='left'
        order by i.expires,i.id`,
       [user.email, user.id],
     )
   ).rows;
-  const wallet =
-    (
-      await db.query(
-        "select address,verified_at from npay.wallets where owner=$1",
-        [user.id],
-      )
-    ).rows[0] || null;
   return {
     groups,
     invites,
-    wallet,
     user: { id: user.id, email: user.email, name: await nameFor(db, user) },
   };
 }
@@ -136,15 +118,9 @@ export async function groupView(db, user, id, connections = []) {
   const row = (
     await db.query("select state,revision from npay.groups where id=$1", [id])
   ).rows[0];
-  check(row, "Không tìm thấy nhóm.", 404);
+  check(row?.state.currency === "VND", "Không tìm thấy nhóm.", 404);
   member(row.state, user.id);
   const orders = await publicOrders(db, id);
-  const wallets = (
-    await db.query(
-      "select owner,address from npay.wallets where owner=any($1::uuid[])",
-      [Object.keys(row.state.members)],
-    )
-  ).rows;
   const trip = row.state.trip;
   const ledger = trip && tripLedger(trip);
   const recipients = new Set([
@@ -200,7 +176,6 @@ export async function groupView(db, user, id, connections = []) {
     revision: row.revision,
     canReconcile: await hasBankAccess(db, row.state, user.id),
     orders,
-    wallets: Object.fromEntries(wallets.map((w) => [w.owner, w.address])),
   };
 }
 async function addMember(db, g, user) {
@@ -317,11 +292,6 @@ export async function command(
     return record(db, g, before, user.id, kind, result);
   }
   if (kind.startsWith("activity.")) {
-    if (
-      ["activity.create", "activity.edit"].includes(kind) &&
-      g.currency === "DEV"
-    )
-      publicKey(p.recipient);
     result = activityCommand(g, user.id, kind, p, now);
   } else if (kind.startsWith("loan."))
     result = loanCommand(g, user.id, kind, p, now);

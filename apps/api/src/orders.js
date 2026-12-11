@@ -14,7 +14,7 @@ import { locked, record } from "./store.js";
 export async function publicOrders(db, gid) {
   return (
     await db.query(
-      "select id,member,kind,amount,status,terms,bank_reference,signature,created_at from npay.orders where group_id=$1 order by created_at desc",
+      "select id,member,kind,amount,status,terms,bank_reference,created_at from npay.orders where group_id=$1 order by created_at desc",
       [gid],
     )
   ).rows;
@@ -32,7 +32,7 @@ export async function acceptAllocation(db, g, id, p, now) {
     "Chỉ chủ lệnh được xác nhận lại phân bổ.",
     403,
   );
-  check(o.bank_reference || o.signature, "Thiếu chứng từ đã xác minh.");
+  check(o.bank_reference, "Thiếu chứng từ đã xác minh.");
   const returning = await db.query(
     "select 1 from npay.orders where terms->>'returnFor'=$1 and status<>'failed'",
     [o.id],
@@ -50,7 +50,7 @@ export async function acceptAllocation(db, g, id, p, now) {
     status: "confirmed",
     amount: o.amount,
     plan,
-    reference: o.bank_reference || o.signature,
+    reference: o.bank_reference,
   };
 }
 export async function createOrder(db, g, id, action, p) {
@@ -60,7 +60,7 @@ export async function createOrder(db, g, id, action, p) {
     terms = {
       currency: g.currency,
       source: id,
-      recipient: g.bank || g.treasury,
+      recipient: g.bank,
     };
   if (kind === "deposit") {
     n = amount(p.amount);
@@ -88,9 +88,7 @@ export async function createOrder(db, g, id, action, p) {
     n = original.amount;
     terms.returnFor = original.id;
     terms.recipient =
-      g.currency === "DEV"
-        ? original.terms.source
-        : "Hoàn về tài khoản gửi theo chứng từ " + original.bank_reference;
+      "Hoàn về tài khoản gửi theo chứng từ " + original.bank_reference;
   } else if (kind === "refund") {
     check(
       g.members[id].status === "leaving" &&
@@ -117,25 +115,7 @@ export async function createOrder(db, g, id, action, p) {
     a.status = "paying";
     a.order = order;
   }
-  if (g.currency === "DEV") {
-    await db.query("select pg_advisory_xact_lock(hashtextextended($1,3))", [
-      id,
-    ]);
-    const wallet = (
-      await db.query("select address from npay.wallets where owner=$1", [id])
-    ).rows[0]?.address;
-    if (kind === "deposit") check(wallet, "Cần liên kết ví nạp trước.");
-    if (kind === "refund") {
-      check(
-        wallet && wallet === terms.recipient,
-        "Tiền hoàn phải về ví đã xác minh.",
-      );
-    }
-    terms.source = kind === "deposit" ? wallet : g.treasury;
-    check(terms.source !== terms.recipient, "Ví gửi và nhận phải khác nhau.");
-  }
-  if (g.currency === "VND")
-    terms.bankMemo = "NP" + randomBytes(10).toString("hex").toUpperCase();
+  terms.bankMemo = "NP" + randomBytes(10).toString("hex").toUpperCase();
   await db.query(
     "insert into npay.orders(id,group_id,member,kind,amount,status,terms) values($1,$2,$3,$4,$5,'pending',$6)",
     [order, g.id, id, kind, n, terms],
@@ -157,29 +137,27 @@ export async function reconcile(
     await db.query("select * from npay.orders where id=$1 for update", [order])
   ).rows[0];
   check(
-    o.terms.currency === channel && ["confirmed", "failed"].includes(outcome),
+    channel === "VND" &&
+      o.terms.currency === channel &&
+      ["confirmed", "failed"].includes(outcome),
     "Kênh hoặc kết quả không hợp lệ.",
   );
   check(amount(received) === o.amount, "Số tiền trên chứng từ không khớp.");
   reference = label(reference, "mã chứng từ", 160);
   if (o.status === "returned") {
     check(
-      outcome === "confirmed" &&
-        (channel === "DEV" ? o.signature : o.bank_reference) === reference,
+      outcome === "confirmed" && o.bank_reference === reference,
       "Khoản nạp đã hoàn về nguồn.",
     );
     return { order, status: "returned" };
   }
   if (["confirmed", "failed"].includes(o.status)) {
     check(
-      o.status === outcome &&
-        (channel === "DEV" ? o.signature : o.bank_reference) === reference,
+      o.status === outcome && o.bank_reference === reference,
       "Lệnh đã có kết quả cuối.",
     );
     return { order, status: o.status };
   }
-  if (channel === "DEV")
-    check(reference === o.signature, "Chữ ký không thuộc lệnh.");
   check(
     o.status !== "review" || outcome === "confirmed",
     "Khoản đã nhận cần phân bổ lại hoặc hoàn về nguồn.",

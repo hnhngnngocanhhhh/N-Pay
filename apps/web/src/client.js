@@ -86,9 +86,8 @@ export async function api(path, body) {
   if (!r.ok) throw Error(tr(result.error) || tr("Chưa thể tải dữ liệu."));
   return result;
 }
-export const funds = (n, g) =>
-  new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-GB").format(n) +
-  (g?.currency === "DEV" ? " lamport" : " ₫");
+export const funds = (n) =>
+  new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-GB").format(n) + " ₫";
 export const time = (s) =>
   s ? new Date(s).toLocaleString(locale === "vi" ? "vi-VN" : "en-GB") : "—";
 export const held = (g, id) =>

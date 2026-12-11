@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID, generateKeyPairSync, sign } from "node:crypto";
-import bs58 from "bs58";
+import { randomUUID } from "node:crypto";
 import { cluster } from "./cluster.js";
 import { createApp } from "../src/http.js";
 import { transaction } from "../src/db.js";
@@ -486,31 +485,15 @@ test("HTTP, quyền sở hữu, sổ ngân hàng và giao dịch đồng thời 
     assert.equal((await get())[2], 0);
     assert.equal((await view()).activities[won.activity].status, "cancelled");
   });
-  await t.test(
-    "Ví ký bằng Ed25519, nonce dùng một lần, chống nhận ví của người khác",
-    async () => {
-      const keys = generateKeyPairSync("ed25519"),
-        addr = bs58.encode(
-          keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32),
-        );
-      const ch = await request(b, "/wallet/challenge", { address: addr }),
-        signature = sign(
-          null,
-          Buffer.from(ch.message),
-          keys.privateKey,
-        ).toString("base64");
-      await assert.rejects(request(d, "/wallet/verify", { signature }));
-      await request(b, "/wallet/verify", { signature });
-      await assert.rejects(request(b, "/wallet/verify", { signature }));
-      assert.equal((await request(b, "/me")).wallet.address, addr);
-    },
-  );
+  await t.test("Only real VND funds can be created and retired wallet routes are closed", async () => {
+    await assert.rejects(request(b, "/groups", { name: "Unsupported currency", currency: "DEV" }), /422/);
+    await assert.rejects(request(b, "/wallet/challenge", {}), /404/);
+    await assert.rejects(request(b, "/chain/" + randomUUID() + "/prepare", {}), /404/);
+  });
   await t.test("Biên nhận lưu lâu dài và quyền đọc theo nhóm", async () => {
     const state = await view();
-    const linked = (await request(b, "/me")).wallet;
     await restart();
     assert.deepEqual(await view(), state);
-    assert.deepEqual((await request(b, "/me")).wallet, linked);
     const h = await request(c, path + "/history");
     assert.ok(h.rows.length > 0);
     const receipt = await request(c, path + "/history?event=" + h.rows[0].id);

@@ -9,7 +9,7 @@ export async function locked(db, gid) {
       gid,
     ])
   ).rows[0];
-  check(row, "Không tìm thấy nhóm.", 404);
+  check(row?.state.currency === "VND", "Không tìm thấy nhóm.", 404);
   return row.state;
 }
 export function member(g, id) {

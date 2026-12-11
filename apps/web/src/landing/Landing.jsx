@@ -141,7 +141,7 @@ export default function Landing({ signedIn = false }) {
                 inputMode="numeric"
                 maxLength={16}
                 autoComplete="off"
-                placeholder="000 000 000"
+                placeholder={tr("Nhập mã 9 chữ số")}
                 value={input}
                 onChange={(event) => {
                   setInput(event.target.value);

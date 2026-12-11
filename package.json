@@ -10,14 +10,6 @@
   "engines": {
     "node": ">=22.12.0"
   },
-  "overrides": {
-    "@solana/web3.js@1.99.0": {
-      "jayson": "5.1.0"
-    },
-    "rpc-websockets@9.3.9": {
-      "uuid": "11.1.1"
-    }
-  },
   "scripts": {
     "doctor": "node scripts/doctor.mjs",
     "dev:full": "node scripts/dev.mjs",

@@ -24,8 +24,7 @@ import {
 export function CreateFund() {
   const { refresh } = useApp(),
     task = useTask(),
-    nav = useNavigate(),
-    [currency, setCurrency] = useState("VND");
+    nav = useNavigate();
   return (
     <div className="narrow">
       <Heading
@@ -39,7 +38,7 @@ export function CreateFund() {
           task={task}
           cta={tr("Tạo quỹ")}
           submit={async (d) => {
-            const r = await api("/groups", { ...d, currency });
+            const r = await api("/groups", { ...d, currency: "VND" });
             refresh().catch(() => {});
             nav("/g/" + r.group);
           }}
@@ -47,45 +46,21 @@ export function CreateFund() {
           <Field label={tr("Tên quỹ")}>
             <input name="name" required maxLength="90" autoFocus />
           </Field>
-          <Field label={tr("Đơn vị ghi sổ")}>
-            <select
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-            >
-              <option value="VND">
-                {tr("Đồng Việt Nam · Đối soát ngân hàng")}
-              </option>
-              <option value="DEV">{tr("Lamport · Solana Devnet")}</option>
-            </select>
+          <Field label={tr("Ngân hàng giữ quỹ")}>
+            <input required name="bank" list="bank-names" />
           </Field>
-          {currency === "VND" ? (
-            <>
-              <Field label={tr("Ngân hàng giữ quỹ")}>
-                <input required name="bank" list="bank-names" />
-              </Field>
-              <BankNames />
-              <Field label={tr("Số tài khoản nhận tiền")}>
-                <input required name="account" />
-              </Field>
-              <Field label={tr("Chủ tài khoản")}>
-                <input required name="holder" />
-              </Field>
-              <Notice>
-                {tr(
-                  "Người vận hành đối chiếu sao kê của tài khoản này trước khi ghi sổ.",
-                )}
-              </Notice>
-            </>
-          ) : (
-            <Field
-              label={tr("Địa chỉ ví giữ quỹ Devnet")}
-              hint={tr(
-                "Người giữ ví phải tham gia nhóm và liên kết Phantom để ký lệnh chi.",
-              )}
-            >
-              <input required name="treasury" />
-            </Field>
-          )}
+          <BankNames />
+          <Field label={tr("Số tài khoản nhận tiền")}>
+            <input required name="account" />
+          </Field>
+          <Field label={tr("Chủ tài khoản")}>
+            <input required name="holder" />
+          </Field>
+          <Notice>
+            {tr(
+              "Người vận hành đối chiếu sao kê của tài khoản này trước khi ghi sổ.",
+            )}
+          </Notice>
         </Form>
       </Panel>
     </div>
@@ -177,9 +152,7 @@ export function Overview() {
         title={g.name}
         sub={
           <>
-            {members.length +
-              tr(" thành viên · ") +
-              (g.currency === "DEV" ? tr("Quỹ Solana Devnet") : tr("Quỹ VNĐ"))}
+            {members.length + tr(" thành viên · ") + tr("Quỹ VNĐ")}
             {g.fundCode && (
               <>
                 {" "}
@@ -396,7 +369,6 @@ export function Members({ manage = false, memberId }) {
               ],
               [tr("Đã kích hoạt"), time(m.activated)],
               [tr("Hạn chế đến"), time(m.restrictedUntil)],
-              [tr("Ví đã liên kết"), g.wallets[m.id] || "—"],
             ]}
           />
         </Panel>

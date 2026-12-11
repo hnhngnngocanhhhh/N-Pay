@@ -189,12 +189,19 @@ async function checkScreens(width, height) {
     await page.getByLabel("Nhập lại mật khẩu").fill(pw);
     await page.getByRole("button", { name: "Đặt mật khẩu" }).click();
     await heading(5, "Chuyến đi của tôi");
+    const freshHome = await req(0, "/me");
+    assert.deepEqual(freshHome.groups, []);
+    assert.deepEqual(freshHome.invites, []);
+    await page.getByText("Tạo chuyến đi đầu tiên hoặc nhập mã bạn bè gửi.").waitFor();
     await page.getByLabel("Mã chuyến đi", { exact: true }).waitFor();
     await visit(6, "/profile", "Tài khoản của tôi");
     const groupName = "Hội bạn thân";
     await page.goto(origin + "/");
     await page.getByRole("link", { name: /Sổ quỹ nhóm và lời mời/ }).click();
+    assert.equal(await page.locator(".balance-lead > strong").innerText(), "0 ₫");
     await page.getByRole("link", { name: "Tạo quỹ", exact: true }).click();
+    for (const field of ["Tên quỹ", "Ngân hàng giữ quỹ", "Số tài khoản nhận tiền", "Chủ tài khoản"])
+      assert.equal(await page.getByLabel(field, { exact: true }).inputValue(), "");
     await page.getByLabel("Tên quỹ").fill(groupName);
     await page.getByLabel("Ngân hàng giữ quỹ").fill("Vietcombank (970436)");
     await page.getByLabel("Số tài khoản nhận tiền").fill("012345");
@@ -536,36 +543,9 @@ async function checkScreens(width, height) {
       .click();
     await page.waitForURL(origin + base + "/orders/" + refund.order);
     await heading(13, "Hoàn vốn");
-    await visit(27, "/wallet", "Ví của tôi");
-    // Exercise the Devnet review with a real persisted payment order. No network broadcast.
-    const { Keypair } = await import("@solana/web3.js");
-    const keys = Keypair.generate();
-    const dg = await req(0, "/groups", {
-      name: "Quỹ học Web3",
-      currency: "DEV",
-      treasury: Keypair.generate().publicKey.toString(),
-    });
-    const { createPrivateKey, sign } = await import("node:crypto");
-    const wc = await req(0, "/wallet/challenge", {
-      address: keys.publicKey.toString(),
-    });
-    const pk = createPrivateKey({
-      key: Buffer.concat([
-        Buffer.from("302e020100300506032b657004220420", "hex"),
-        Buffer.from(keys.secretKey.slice(0, 32)),
-      ]),
-      format: "der",
-      type: "pkcs8",
-    });
-    await req(0, "/wallet/verify", {
-      signature: sign(null, Buffer.from(wc.message), pk).toString("base64"),
-    });
-    const dp = "/groups/" + dg.group,
-      plan = await req(0, dp + "/preview", { amount: 42 });
-    const order = await req(0, dp + "/commands/deposit.request", {
-      amount: 42,
-      plan,
-    });
+    await visit(27, "/wallet", "Tổng quan cá nhân");
+    await page.waitForURL(origin + "/funds");
+    await assert.rejects(req(0, "/groups", { name: "Disabled network", currency: "DEV" }), /Đơn vị quỹ/);
     const proposal = await cmd(1, "activity.create", {
       title: "Bữa trưa cuối tuần",
       purpose: "Ăn trưa cùng nhóm",
@@ -580,7 +560,7 @@ async function checkScreens(width, height) {
         .getByRole("list", { name: "Các quỹ của tôi" })
         .getByRole("listitem")
         .count(),
-      2,
+      1,
     );
     const ownBalance = (await req(0, endpoint)).members[users[0].id].balance;
     assert.equal(
@@ -592,11 +572,6 @@ async function checkScreens(width, height) {
         path: process.env.NPAY_HOME_SCREENSHOT + "-" + width + ".png",
         fullPage: true,
       });
-    await page.getByLabel("Đơn vị tổng quan").selectOption("DEV");
-    assert.equal(
-      await page.locator(".balance-lead > strong").innerText(),
-      "0 lamport",
-    );
     await page.getByRole("link", { name: /Bữa trưa cuối tuần/ }).click();
     await page.waitForURL(origin + base + "/a/" + proposal.activity);
     await page.getByRole("button", { name: "Đồng ý phần chi" }).click();
@@ -605,11 +580,6 @@ async function checkScreens(width, height) {
       !(await req(0, "/me")).groups
         .flatMap((g) => g.tasks)
         .some((t) => t.id === proposal.activity),
-    );
-    await visit(
-      28,
-      "/g/" + dg.group + "/orders/" + order.order + "/sign",
-      "Xác nhận giao dịch Devnet",
     );
     await visit(29, base + "/history", "Lịch sử giao dịch");
     await page.getByRole("link", { name: "Biên nhận →" }).first().click();
@@ -626,9 +596,9 @@ async function checkScreens(width, height) {
     await checkTripBrowser({page,browser,origin,req,users,authRoute,mobile: width<700,receiver,apiURL});
     await checkAccountBrowser({browser,origin,users,tokens,authRoute,mobile: width<700});
     assert.deepEqual(errors, []);
-    assert.equal(visited.size, 30);
+    assert.equal(visited.size, 29);
     console.log(
-      `Passed at ${width}px: OCR, portion claims, task inbox, decoded repayment VietQR, language switching and 30 navigation screens.`,
+      `Passed at ${width}px: OCR, portion claims, task inbox, decoded repayment VietQR, language switching and 29 navigation checks.`,
     );
   } catch (error) {
     if (activePage)
