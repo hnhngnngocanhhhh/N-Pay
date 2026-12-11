@@ -29,6 +29,18 @@ export async function record(db, g, before, actor, kind, details) {
           after: v,
         };
   }
+  if (g.trip) {
+    const changedBills = {};
+    for (const bill of g.trip.bills) {
+      const previous =
+        before.trip?.bills.find((entry) => entry.id === bill.id) ?? null;
+      if (!isDeepStrictEqual(bill, previous))
+        changedBills[bill.id] = { before: previous, after: bill };
+    }
+    if (Object.keys(changedBills).length) changes.bills = changedBills;
+    if (g.name !== before.name)
+      changes.name = { before: before.name, after: g.name };
+  }
   const event = randomUUID();
   await db.query(
     "update npay.groups set state=$2, revision=revision+1 where id=$1",

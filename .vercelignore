@@ -2,7 +2,13 @@ legacy/
 design-preview/
 *.docx
 apps/api/tests/
-apps/api/src/
+docs/
+report/
+test-results/
+.git/
+**/.env.*
+.env
+.env.*
 supabase/
 **/.env
 **/.env.local

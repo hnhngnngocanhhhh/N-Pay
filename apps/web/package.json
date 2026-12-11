@@ -12,15 +12,18 @@
   "dependencies": {
     "@solana/web3.js": "^1.98.4",
     "@supabase/supabase-js": "^2.89.0",
+    "@tesseract.js-data/vie": "^1.0.0",
     "buffer": "^6.0.3",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.0.0",
+    "tesseract.js": "^7.0.0",
     "vietnam-qr-pay": "^1.6.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.0.0",
-    "vite": "^7.0.0"
+    "vite": "^7.0.0",
+    "vite-plugin-static-copy": "^3.4.0"
   }
 }

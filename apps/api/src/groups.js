@@ -13,6 +13,13 @@ import {
 import { createOrder, publicOrders, acceptAllocation } from "./orders.js";
 import { hasBankAccess } from "./bank.js";
 import { findFundByCode } from "./fund-codes.js";
+import { applyTripCommand, saveBillPhoto, tripLedger } from "./trips.js";
+import {
+  connectionFor,
+  publicSepayPayment,
+  requestSepay,
+  reviewSepay,
+} from "./sepay.js";
 
 export function publicKey(value) {
   try {
@@ -32,10 +39,11 @@ async function nameFor(db, user) {
   return row?.display_name || user.name || user.email.split("@")[0];
 }
 export async function createGroup(db, user, p, now) {
-  const currency = p.currency;
+  const isTrip = p.mode === "trip";
+  const currency = isTrip ? "VND" : p.currency;
   check(["VND", "DEV"].includes(currency), "Đơn vị quỹ không hợp lệ.", 422);
   const bank =
-    currency === "VND"
+    currency === "VND" && !isTrip
       ? {
           bank: label(p.bank, "ngân hàng"),
           account: label(p.account, "số tài khoản", 40),
@@ -54,6 +62,9 @@ export async function createGroup(db, user, p, now) {
     members: { [user.id]: newMember(user.id, await nameFor(db, user)) },
     activities: {},
     loans: {},
+    ...(isTrip
+      ? { trip: { bills: [], payments: [], budgets: {}, closed: null } }
+      : {}),
   };
   await db.query("insert into npay.groups(id,state) values($1,$2)", [g.id, g]);
   await db.query("select npay.issue_fund_code($1)", [g.id]);
@@ -63,6 +74,7 @@ export async function home(db, user) {
   const groups = (
     await db.query(
       `select id,state->>'name' name,state->>'currency' currency,state->'members'->$1::text as me,
+ (state ? 'trip') as is_trip, state->'trip'->>'closed' as trip_closed,
  (state->>'owner'=$1) as coordinator,
  (select coalesce(sum((a.value->'parts'->$1::text->>'held')::integer),0)::int from jsonb_each(state->'activities') a) as held,
  (select coalesce(jsonb_agg(to_jsonb(t) order by t.created, t.id),'[]'::jsonb)
@@ -76,6 +88,18 @@ export async function home(db, user) {
       (l.value->>'amount')::int
     from jsonb_each(state->'loans') l where l.value->>'lender'=$1 and l.value->>'status'='pending'
       and state->'activities'->(l.value->>'activity')->>'status'='short'
+    union all
+    select b->>'id', case when b->'choices' ? $1 then 'review-items' else 'choose-items' end,
+      b->>'title', b->>'created', null::integer
+    from jsonb_array_elements(state->'trip'->'bills') b
+    where b->>'status'='choosing' and b->'people' ? $1
+      and (not (b->'choices' ? $1) or not exists (
+        select 1 from jsonb_array_elements_text(b->'people') diner(id) where not (b->'choices' ? diner.id)))
+    union all
+    select p->>'id',case when p->>'status'='bank_review' then 'review-sepay' else 'confirm-repayment' end,state->'members'->(p->>'from')->>'name',
+      p->>'created',(p->>'amount')::bigint
+    from jsonb_array_elements(state->'trip'->'payments') p
+    where p->>'to'=$1 and p->>'status' in ('pending','bank_review')
   ) t) as tasks,
  (select count(*)::int from jsonb_each(state->'members') m where m.value->>'status'<>'left') as count
  from npay.groups where (state->'members') ? $1 and state->'members'->$1::text->>'status'<>'left'
@@ -107,7 +131,7 @@ export async function home(db, user) {
     user: { id: user.id, email: user.email, name: await nameFor(db, user) },
   };
 }
-export async function groupView(db, user, id) {
+export async function groupView(db, user, id, connections = []) {
   check(uuid(id), "Mã nhóm không hợp lệ.", 404);
   const row = (
     await db.query("select state,revision from npay.groups where id=$1", [id])
@@ -121,8 +145,37 @@ export async function groupView(db, user, id) {
       [Object.keys(row.state.members)],
     )
   ).rows;
+  const trip = row.state.trip;
+  const ledger = trip && tripLedger(trip);
+  const recipients = new Set([
+    user.id,
+    ...(ledger?.debts ?? []).filter((d) => d.from === user.id).map((d) => d.to),
+  ]);
   return {
     ...row.state,
+    ...(row.state.trip
+      ? {
+          trip: {
+            ...row.state.trip,
+            payments: trip.payments.map((p) =>
+              publicSepayPayment(p, user.id, connections),
+            ),
+            payouts: Object.fromEntries(
+              Object.entries(trip.payouts ?? {})
+                .filter(([id]) => recipients.has(id))
+                .map(([id, payout]) => [
+                  id,
+                  {
+                    ...payout,
+                    sepay: Boolean(connectionFor(connections, id, payout)),
+                  },
+                ]),
+            ),
+            budgets: { [user.id]: row.state.trip.budgets[user.id] ?? 300000 },
+          },
+          ledger,
+        }
+      : {}),
     fundCode:
       row.state.owner === user.id &&
       row.state.members[user.id].status === "active"
@@ -149,6 +202,7 @@ export async function groupView(db, user, id) {
   };
 }
 async function addMember(db, g, user) {
+  check(!g.trip?.closed, "Chuyến đi đã kết thúc.");
   const m = g.members[user.id];
   check(!m || m.status === "left", "Bạn đã là thành viên.");
   check(
@@ -211,11 +265,40 @@ export async function command(
   kind,
   p,
   now = new Date().toISOString(),
+  connections = [],
 ) {
   const g = await locked(db, gid),
     m = member(g, user.id),
     before = structuredClone(g);
   let result;
+  if (g.trip) {
+    if (
+      kind === "trip.payment" &&
+      connectionFor(connections, p.to, g.trip.payouts?.[p.to])
+    ) {
+      check(
+        p.channel === "cash",
+        "Hãy dùng mã SePay cho khoản chuyển ngân hàng.",
+      );
+    }
+    if (kind === "trip.settle-all" && Array.isArray(p.debts)) {
+      check(
+        !p.debts.some((d) =>
+          connectionFor(connections, d?.to, g.trip.payouts?.[d?.to]),
+        ),
+        "Hãy dùng mã SePay cho khoản chuyển ngân hàng.",
+      );
+    }
+    const result =
+      kind === "trip.sepay-request"
+        ? await requestSepay(db, g, user.id, p, now, connections)
+        : kind === "trip.sepay-review"
+          ? reviewSepay(g, user.id, p, now)
+          : applyTripCommand(g, user.id, kind, p, now);
+    if (kind === "trip.bill" || kind === "trip.edit-bill")
+      await saveBillPhoto(db, gid, result.bill, p.photo);
+    return record(db, g, before, user.id, kind, result);
+  }
   if (kind.startsWith("activity.")) {
     if (
       ["activity.create", "activity.edit"].includes(kind) &&

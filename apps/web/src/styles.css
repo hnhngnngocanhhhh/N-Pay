@@ -716,6 +716,10 @@ input[aria-invalid="true"] {
   width: 100%;
 }
 .auth-bottom {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
   text-align: center;
   padding-top: 20px;
   font-size: 12px;

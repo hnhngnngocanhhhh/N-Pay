@@ -1,7 +1,13 @@
 import { tr } from "./locale";
-import React, { useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Link, Navigate, useLocation } from "react-router-dom";
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { Buffer } from "buffer";
 import { api, auth } from "./client";
 import {
@@ -15,6 +21,8 @@ import {
   Language,
 } from "./ui";
 import { AuthPage } from "./auth";
+import { RecoveryPage } from "./recovery";
+import { ErrorBoundary } from "./error-boundary";
 import { InvitationPage } from "./invites";
 import { CreateFund, Overview, Members } from "./groups";
 import { Dashboard } from "./dashboard";
@@ -23,7 +31,10 @@ import { Activities, ActivityForm, Activity } from "./activities";
 import { Fund, Order, Loans, orderNames } from "./money";
 import { StatementQueue } from "./bank";
 import { Profile, History } from "./system";
-import Landing from "./landing/Landing";
+const Landing = lazy(() => import("./landing/Landing"));
+import { TripHome, NewTrip, TripOverview, TripDebts } from "./trips/Trips";
+import { BillForm } from "./trips/BillForm";
+import { Bill } from "./trips/Bill";
 import "./styles.css";
 globalThis.Buffer ||= Buffer;
 function useSnapshot(path) {
@@ -54,21 +65,46 @@ function useSnapshot(path) {
   return { value, error, refresh, retry: () => refresh().catch(() => {}) };
 }
 function Page({ path, g }) {
-  const { state } = useLocation();
+  const { state, search } = useLocation();
   const [, root, id, section, item, sub] = path.split("/");
   if (root === "join")
     return id ? (
       <InvitationPage id={id} />
     ) : (
       <div className="narrow">
-        <JoinFund initialCode={state?.fundCode} />
+        <JoinFund
+          trip
+          initialCode={
+            new URLSearchParams(search).get("code") || state?.fundCode
+          }
+        />
       </div>
     );
-  if (root === "") return <Dashboard />;
-  if (root === "new") return <CreateFund />;
+  if (root === "") return <TripHome />;
+  if (root === "new") return <NewTrip />;
+  if (root === "funds") return <Dashboard />;
+  if (root === "legacy-new") return <CreateFund />;
   if (root === "profile" || root === "wallet")
     return <Profile wallet={root === "wallet"} />;
   if (root === "g" && g) {
+    if (g.trip) {
+      if (!section) return <TripOverview />;
+      if (section === "debts") return <TripDebts />;
+      if (section === "bills" && item === "new" && !g.trip.closed)
+        return <BillForm />;
+      const bill =
+        section === "bills" && g.trip.bills.find((b) => b.id === item);
+      if (
+        bill &&
+        sub === "edit" &&
+        bill.status === "choosing" &&
+        !g.trip.closed
+      )
+        return <BillForm bill={bill} />;
+      if (bill)
+        return <Bill key={bill.id + ":" + (bill.revision || 1)} bill={bill} />;
+      return <Navigate replace to={"/g/" + g.id} />;
+    }
     if (!section) return <Overview />;
     if (section === "bank") return <StatementQueue orderNames={orderNames} />;
     if (section === "members" || section === "manage")
@@ -105,13 +141,13 @@ function Workspace({ homeRead, gid, path, uid }) {
         if (gid) read.retry();
       }
     };
-    const timer = setInterval(onFocus, 45000);
+    const timer = setInterval(onFocus, g?.trip ? 5000 : 45000);
     window.addEventListener("focus", onFocus);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [gid]);
+  }, [gid, Boolean(g?.trip)]);
   const ctx = {
     home,
     g,
@@ -121,23 +157,39 @@ function Workspace({ homeRead, gid, path, uid }) {
     reload: read.refresh,
     cmd: async (kind, body, refresh = true) => {
       const r = await api("/groups/" + gid + "/commands/" + kind, body);
-      if (refresh) await Promise.all([read.refresh(), homeRead.refresh()]);
+      // The write succeeded. Surface refresh failures in the read notices without
+      // reporting the write as failed and encouraging a duplicate submission.
+      if (refresh)
+        await Promise.allSettled([read.refresh(), homeRead.refresh()]);
       return r;
     },
   };
-  const links = [
-    [tr("Tổng quan cá nhân"), "/"],
-    ...(gid
-      ? [
-          [tr("Quỹ của tôi"), base + "/fund"],
-          [tr("Khoản vay"), base + "/loans"],
-          [tr("Lịch sử"), base + "/history"],
-        ]
-      : [
-          [tr("Tham gia quỹ"), "/join"],
-          [tr("Ví của tôi"), "/wallet"],
-        ]),
-  ];
+  const legacy =
+    (gid && g && !g.trip) ||
+    ["/funds", "/legacy-new", "/wallet"].includes(path);
+  const links = legacy
+    ? [
+        [tr("Tổng quan cá nhân"), "/funds"],
+        ...(gid
+          ? [
+              [tr("Quỹ của tôi"), base + "/fund"],
+              [tr("Khoản vay"), base + "/loans"],
+              [tr("Lịch sử"), base + "/history"],
+            ]
+          : [
+              [tr("Tham gia quỹ"), "/join"],
+              [tr("Ví của tôi"), "/wallet"],
+            ]),
+      ]
+    : [
+        [tr("Chuyến đi của tôi"), "/"],
+        ...(gid
+          ? [
+              [tr("Hóa đơn"), base],
+              [tr("Công nợ"), base + "/debts"],
+            ]
+          : [[tr("Tham gia chuyến đi"), "/join"]]),
+      ];
   return (
     <Context.Provider value={ctx}>
       <header className="topbar">
@@ -148,7 +200,9 @@ function Workspace({ homeRead, gid, path, uid }) {
               <Link
                 key={s}
                 className={
-                  path === to || path.startsWith(to + "/") ? "active" : ""
+                  path === to || (to !== base && path.startsWith(to + "/"))
+                    ? "active"
+                    : ""
                 }
                 to={to}
               >
@@ -171,7 +225,9 @@ function Workspace({ homeRead, gid, path, uid }) {
         {path !== "/" && (
           <nav className="breadcrumbs">
             <span>
-              <Link to="/">{tr("Tổng quan cá nhân")}</Link>
+              <Link to={legacy ? "/funds" : "/"}>
+                {tr(legacy ? "Tổng quan cá nhân" : "Chuyến đi của tôi")}
+              </Link>
             </span>
             {g && (
               <span>
@@ -204,11 +260,11 @@ function Workspace({ homeRead, gid, path, uid }) {
         )}
       </main>
       <footer className="footer">
-        <span>{tr("N-Pay · Quỹ nhóm")}</span>
+        <span>N-Pay</span>
         <span>
           {g?.currency === "DEV"
             ? tr("Solana Devnet · Tài sản thử nghiệm")
-            : tr("Sổ quỹ cá nhân theo nhóm")}
+            : tr(legacy ? "Sổ quỹ cá nhân theo nhóm" : "Chi phí chuyến đi")}
         </span>
       </footer>
     </Context.Provider>
@@ -236,8 +292,9 @@ function Signed({ uid }) {
   );
 }
 function App() {
-  const { pathname, state } = useLocation(),
+  const { pathname, search, state } = useLocation(),
     [session, setSession] = useState(undefined);
+  const navigate = useNavigate();
   useEffect(() => {
     if (!auth) {
       setSession(null);
@@ -245,13 +302,25 @@ function App() {
     }
     const {
       data: { subscription },
-    } = auth.onAuthStateChange((event, s) => setSession(s));
+    } = auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      if (event === "PASSWORD_RECOVERY")
+        navigate("/reset-password", { replace: true });
+    });
     return () => subscription.unsubscribe();
   }, []);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
   const step = pathname.slice(1);
+  if (["forgot-password", "reset-password"].includes(step))
+    return (
+      <RecoveryPage
+        key={step}
+        reset={step === "reset-password"}
+        session={session}
+      />
+    );
   if (["login", "signup", "verify", "password"].includes(step)) {
     return <AuthPage key={step} step={step} signedIn={Boolean(session)} />;
   }
@@ -267,16 +336,34 @@ function App() {
   }
   if (!session) {
     const invite = pathname.match(/^\/join\/([0-9a-f-]{36})\/?$/i)?.[1];
-    if (pathname === "/join" || pathname === "/join/")
-      return <Navigate replace to="/login?next=join" state={state} />;
+    const next = pathname + search;
     return (
-      <Navigate replace to={invite ? "/login?invite=" + invite : "/login"} />
+      <Navigate
+        replace
+        to={
+          invite
+            ? "/login?invite=" + invite
+            : "/login?next=" + encodeURIComponent(next)
+        }
+        state={state}
+      />
     );
   }
   return <Signed key={session.user.id} uid={session.user.id} />;
 }
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>
-    <App />
+    <ErrorBoundary>
+      <Suspense
+        fallback={
+          <main className="auth">
+            <AuthHeader />
+            <p role="status">{tr("Đang tải dữ liệu…")}</p>
+          </main>
+        }
+      >
+        <App />
+      </Suspense>
+    </ErrorBoundary>
   </BrowserRouter>,
 );

@@ -1,4 +1,5 @@
 import express from "express";
+import { registerSepayWebhook, sepayConnections } from "./sepay.js";
 import cors from "cors";
 import { once, check, label, transaction, Problem, uuid } from "./db.js";
 import {
@@ -19,18 +20,33 @@ import { findFundByCode, limitFundCodeAttempts } from "./fund-codes.js";
 export function createApp(
   pool,
   authenticate,
-  { origins = [], rpc, registration } = {},
+  {
+    origins = [],
+    rpc,
+    registration,
+    sepay = sepayConnections(),
+    defer = () => {},
+  } = {},
 ) {
   const app = express();
   app.disable("x-powered-by");
-  if (process.env.RENDER === "true") app.set("trust proxy", 1);
+  if (process.env.RENDER === "true" || process.env.VERCEL === "1")
+    app.set("trust proxy", 1);
   app.use(
     cors({
       origin: origins,
       allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
     }),
   );
-  app.use(express.json({ limit: "32kb" }));
+  // Verify the exact signed bytes before the general JSON parser consumes them.
+  registerSepayWebhook(app, pool, sepay);
+  // Bill photos are parsed only after authentication and have a separate size limit.
+  const json = express.json({ limit: "32kb" });
+  app.use((req, res, next) =>
+    /^\/api\/groups\/[^/]+\/commands\/trip\.(bill|edit-bill)\/?$/.test(req.path)
+      ? next()
+      : json(req, res, next),
+  );
   registrationRoutes(app, pool, registration);
   app.get("/healthz", async (req, res) => {
     await pool.query("select 1 from npay.groups limit 0");
@@ -53,9 +69,39 @@ export function createApp(
     );
     res.json(result);
   };
+  app.post(
+    [
+      "/api/groups/:gid/commands/trip.bill",
+      "/api/groups/:gid/commands/trip.edit-bill",
+    ],
+    express.json({ limit: "1700kb" }),
+    write((db, r) =>
+      command(
+        db,
+        r.user,
+        r.params.gid,
+        r.path.split("/").filter(Boolean).at(-1),
+        r.body,
+      ),
+    ),
+  );
+  app.get("/api/groups/:gid/bills/:id/photo", async (r, res) => {
+    check(uuid(r.params.gid) && uuid(r.params.id), "Không tìm thấy ảnh.", 404);
+    const { rows } = await pool.query(
+      "select p.image from npay.trip_photos p join npay.groups g on g.id=p.group_id where p.group_id=$1 and p.bill_id=$2 and g.state->'members'->$3::text->>'status'='active'",
+      [r.params.gid, r.params.id, r.user.id],
+    );
+    check(rows.length, "Không tìm thấy ảnh.", 404);
+    res
+      .set("X-Content-Type-Options", "nosniff")
+      .type("image/jpeg")
+      .send(rows[0].image);
+  });
   app.get("/api/me", async (req, res) => {
-    notifyLogin(pool, req.user, registration?.mail).catch(() =>
-      console.warn("Login notification unavailable"),
+    defer(
+      notifyLogin(pool, req.user, registration?.mail).catch(() =>
+        console.warn("Login notification unavailable"),
+      ),
     );
     res.json(await home(pool, req.user));
   });
@@ -105,7 +151,7 @@ export function createApp(
         await db.query(
           "set transaction isolation level repeatable read read only",
         );
-        return groupView(db, r.user, r.params.gid);
+        return groupView(db, r.user, r.params.gid, sepay);
       }),
     ),
   );
@@ -121,7 +167,17 @@ export function createApp(
   );
   app.post(
     "/api/groups/:gid/commands/:kind",
-    write((db, r) => command(db, r.user, r.params.gid, r.params.kind, r.body)),
+    write((db, r) =>
+      command(
+        db,
+        r.user,
+        r.params.gid,
+        r.params.kind,
+        r.body,
+        undefined,
+        sepay,
+      ),
+    ),
   );
   app.get("/api/groups/:gid/history", async (r, res) => {
     const gid = r.params.gid;

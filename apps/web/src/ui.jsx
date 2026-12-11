@@ -3,6 +3,7 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -22,7 +23,15 @@ export function Language() {
       title={english ? "Switch to English" : "Chuyển sang tiếng Việt"}
       onClick={switchLanguage}
     >
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <svg
+        aria-hidden="true"
+        width="16"
+        height="16"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      >
         <circle cx="10" cy="10" r="8" />
         <ellipse cx="10" cy="10" rx="3.5" ry="8" />
         <path d="M2 10h16" />
@@ -74,7 +83,9 @@ export function useRead(loader, key) {
   return { value, error, retry: () => bump(v + 1) };
 }
 export function BrandLogo() {
-  return <img src="/n-pay-logo.svg?v=hu-quy" width="280" height="102" alt="N-Pay" />;
+  return (
+    <img src="/n-pay-logo.svg?v=hu-quy" width="280" height="102" alt="N-Pay" />
+  );
 }
 export function Brand() {
   return (
@@ -117,13 +128,27 @@ export function Panel({ title, tools, children, body = true, foot }) {
   );
 }
 export function Field({ label, hint, children }) {
+  const id = useId();
+  const control =
+    React.isValidElement(children) &&
+    ["input", "select", "textarea"].includes(children.type)
+      ? React.cloneElement(children, {
+          ...(!children.props["aria-label"] &&
+          !children.props["aria-labelledby"]
+            ? { "aria-labelledby": id }
+            : {}),
+          ...(hint && !children.props["aria-describedby"]
+            ? { "aria-describedby": id + "-hint" }
+            : {}),
+        })
+      : children;
   return (
     <div className="field">
       <label>
-        {label}
-        {children}
+        <span id={id}>{label}</span>
+        {control}
       </label>
-      {hint && <small>{hint}</small>}
+      {hint && <small id={id + "-hint"}>{hint}</small>}
     </div>
   );
 }

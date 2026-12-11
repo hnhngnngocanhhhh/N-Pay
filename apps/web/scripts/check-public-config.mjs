@@ -2,6 +2,7 @@ import { loadEnv } from "vite";
 
 const config = loadEnv("production", process.cwd(), "VITE_");
 for (const name of ["VITE_API_URL", "VITE_SUPABASE_URL"]) {
+  if (name === "VITE_API_URL" && config[name] === "/") continue;
   let url;
   try {
     url = new URL(config[name]);

@@ -1,8 +1,11 @@
 import { tr, locale } from "./locale";
 import { createClient } from "@supabase/supabase-js";
+import { jsonRequest } from "./request";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-const base = import.meta.env.VITE_API_URL?.replace(/\/$/, "");
+const apiUrl = import.meta.env.VITE_API_URL;
+const base =
+  apiUrl === "/" ? window.location.origin : apiUrl?.replace(/\/$/, "");
 const storage = {
   getItem: (k) => sessionStorage.getItem(k) ?? localStorage.getItem(k),
   setItem(k, v) {
@@ -19,18 +22,40 @@ export const auth =
   url && key ? createClient(url, key, { auth: { storage } }).auth : null;
 export const configured = Boolean(auth && base);
 export async function register(step, body) {
-  const response = await fetch(base + "/api/registration/" + step, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20000),
-  });
-  const result = await response.json();
+  if (!configured)
+    throw Error(
+      tr("Dịch vụ tài khoản chưa được kết nối. Vui lòng thử lại sau."),
+    );
+  const { response, result } = await jsonRequest(
+    base + "/api/registration/" + step,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
   if (!response.ok) throw Error(tr(result.error));
   return result;
 }
 const pending = new Map();
+export async function receiptImage(group, bill, signal) {
+  const { data } = await auth.getSession();
+  const response = await fetch(
+    base + "/api/groups/" + group + "/bills/" + bill + "/photo",
+    {
+      headers: { Authorization: "Bearer " + data.session?.access_token },
+      signal,
+    },
+  );
+  if (!response.ok) throw Error(tr("Không tìm thấy ảnh."));
+  return response.blob();
+}
 export async function api(path, body) {
+  if (!configured)
+    throw Error(
+      tr("Dịch vụ tài khoản chưa được kết nối. Vui lòng thử lại sau."),
+    );
   const { data } = await auth.getSession();
   if (!data.session) throw Error(tr("Phiên đã hết hạn. Hãy đăng nhập lại."));
   const fingerprint = data.session.user.id + path + JSON.stringify(body);
@@ -39,7 +64,7 @@ export async function api(path, body) {
     key = crypto.randomUUID();
     pending.set(fingerprint, key);
   }
-  const r = await fetch(base + "/api" + path, {
+  const { response: r, result } = await jsonRequest(base + "/api" + path, {
     method: body === undefined ? "GET" : "POST",
     headers: {
       Authorization: "Bearer " + data.session.access_token,
@@ -50,11 +75,13 @@ export async function api(path, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(35000),
   });
-  const result = await r.json();
   if (r.ok || r.status < 500) pending.delete(fingerprint);
   if (r.status === 401) {
     await auth.signOut({ scope: "local" });
-    window.location.replace("/login?expired=1");
+    window.location.replace(
+      "/login?expired=1&next=" +
+        encodeURIComponent(window.location.pathname + window.location.search),
+    );
   }
   if (!r.ok) throw Error(tr(result.error) || tr("Chưa thể tải dữ liệu."));
   return result;

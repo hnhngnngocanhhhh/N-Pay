@@ -8,16 +8,16 @@ import s from "./Landing.module.css";
 
 const steps = [
   [
-    "Góp vào quỹ của mình",
-    "Với quỹ VNĐ, mỗi người góp đủ 300.000 ₫ để kích hoạt. Tiền chuyển vào tài khoản nhóm đã chọn và được ghi vào số dư riêng sau khi đối soát.",
+    "Chụp hóa đơn tại quán",
+    "Ai trong nhóm cũng có thể chụp bill. OCR đọc tên món và giá để bạn kiểm tra rồi ghi người đã ứng tiền.",
   ],
   [
-    "Duyệt phần mình trả",
-    "Người tổ chức chọn những ai tham gia. Mỗi người thấy số tiền mình cần trả và tự xác nhận. Nếu thiếu, họ có thể nạp thêm hoặc hỏi vay một người trong nhóm.",
+    "Mỗi người chọn món",
+    "Chọn những món mình dùng. Món gọi chung chia đều cho người chọn; cả nhóm có thể xem lại ảnh và phần tiền từng người.",
   ],
   [
-    "Kiểm tra tiền đã chi",
-    "Khi mọi người đồng ý và đủ tiền, nhóm chốt khoản chi. Sau khi thanh toán được xác nhận, từng người có thể mở biên nhận để kiểm tra phần của mình.",
+    "Hoàn tiền theo nhịp của bạn",
+    "Trả ngay sau bữa ăn, trả từng phần hoặc gộp cuối chuyến. Mỗi lần người nhận xác nhận, số nợ được cập nhật.",
   ],
 ];
 
@@ -45,10 +45,10 @@ export default function Landing({ signedIn = false }) {
   }
   const start = signedIn ? "/new" : "/signup";
   const account = signedIn ? "/" : "/login";
-  const accountLabel = tr(signedIn ? "Tổng quan cá nhân" : "Đăng nhập");
+  const accountLabel = tr(signedIn ? "Chuyến đi của tôi" : "Đăng nhập");
   useEffect(() => {
     const previous = document.title;
-    document.title = tr("N-Pay · Quỹ chung cho nhóm bạn");
+    document.title = tr("N-Pay · Chi phí chuyến đi");
     const fragment = window.location.hash.slice(1);
     const frame = requestAnimationFrame(() =>
       document.getElementById(fragment)?.scrollIntoView(),
@@ -65,12 +65,12 @@ export default function Landing({ signedIn = false }) {
           <Wordmark />
           <nav className={s.navlinks} aria-label={tr("Điều hướng chính")}>
             <a href="#features">{tr("Cách hoạt động")}</a>
-            <a href="#join-fund">{tr("Tham gia quỹ")}</a>
+            <a href="#join-fund">{tr("Tham gia chuyến đi")}</a>
           </nav>
           <div className={s.account}>
             <Link to={account}>{accountLabel}</Link>
             <Link className="btn secondary" to={signedIn ? "/new" : "/signup"}>
-              {tr(signedIn ? "Tạo nhóm" : "Đăng ký")}
+              {tr(signedIn ? "Tạo chuyến đi" : "Đăng ký")}
             </Link>
             <Language />
           </div>
@@ -79,17 +79,17 @@ export default function Landing({ signedIn = false }) {
       <main className={s.wrap}>
         <section className={s.hero} aria-labelledby="landing-title">
           <div>
-            <h1 id="landing-title">{tr("Quỹ chung cho nhóm bạn")}</h1>
+            <h1 id="landing-title">{tr("Chia tiền suốt chuyến đi")}</h1>
             <p className={s.lead}>
               {tr(
-                "N-Pay giúp nhóm bạn góp tiền trước cho những bữa ăn và chuyến đi. Mỗi người có số dư riêng, duyệt phần mình trả và xem lại từng khoản trong sổ quỹ chung.",
+                "Một người ứng tiền, cả nhóm chọn món. N-Pay cộng từng hóa đơn để bạn biết mình đã tiêu bao nhiêu và còn phải trả ai.",
               )}
             </p>
             <div className={s.actions}>
               <Link to={start} className="btn primary">
-                {tr("Tạo nhóm")}
+                {tr("Tạo chuyến đi")}
               </Link>
-              <a href="#join-fund">{tr("Tôi có mã quỹ")}</a>
+              <a href="#join-fund">{tr("Tôi có mã chuyến đi")}</a>
             </div>
           </div>
           <img
@@ -108,7 +108,7 @@ export default function Landing({ signedIn = false }) {
           className={s.workflow}
           aria-labelledby="workflow-heading"
         >
-          <h2 id="workflow-heading">{tr("Cách quỹ hoạt động")}</h2>
+          <h2 id="workflow-heading">{tr("Từ hóa đơn đến công nợ")}</h2>
           <ol className={s.steps}>
             {steps.map(([title, copy]) => (
               <li key={title}>
@@ -124,15 +124,15 @@ export default function Landing({ signedIn = false }) {
           aria-labelledby="join-heading"
         >
           <div>
-            <h2 id="join-heading">{tr("Bạn đã có mã quỹ?")}</h2>
+            <h2 id="join-heading">{tr("Bạn đã có mã chuyến đi?")}</h2>
             <p id="join-hint">
               {tr(
-                "Nhập 9 chữ số bạn nhận được từ điều phối viên. Bạn sẽ thấy tên quỹ trước khi xác nhận tham gia.",
+                "Nhập mã 9 chữ số bạn bè gửi để xem tên chuyến đi và tham gia.",
               )}
             </p>
           </div>
           <form onSubmit={continueWithCode}>
-            <label htmlFor="landing-fund-code">{tr("Mã quỹ")}</label>
+            <label htmlFor="landing-fund-code">{tr("Mã chuyến đi")}</label>
             <div className={s.joinControls}>
               <input
                 id="landing-fund-code"
@@ -156,7 +156,7 @@ export default function Landing({ signedIn = false }) {
             </div>
             {invalid && (
               <p className={s.codeError} role="alert" id="join-error">
-                {tr("Mã quỹ gồm 9 chữ số.")}
+                {tr("Mã chuyến đi gồm 9 chữ số.")}
               </p>
             )}
           </form>

@@ -9,19 +9,29 @@ const banks = Banks.filter(
   (bank) => bank.vietQRStatus === VietQRStatus.TRANSFER_SUPPORTED,
 );
 const bankLabel = (bank) => bank.shortName + " (" + bank.bin + ")";
+const banksByBin = new Map(banks.map((bank) => [bank.bin, bank]));
+export function BankOptions() {
+  return Array.from(banksByBin.values(), (bank) => (
+    <option key={bank.bin} value={bank.bin}>
+      {bankLabel(bank)}
+    </option>
+  ));
+}
+export function transferBankName(bin) {
+  return banksByBin.get(bin)?.shortName || bin;
+}
 
 export function BankNames() {
   return (
     <datalist id="bank-names">
       {banks.map((bank) => (
-        <option key={bank.bin} value={bankLabel(bank)} />
+        <option key={bankLabel(bank)} value={bankLabel(bank)} />
       ))}
     </datalist>
   );
 }
 
-function depositCode(order) {
-  const { recipient, bankMemo } = order.terms;
+function transferCode(recipient, amount, bankMemo) {
   if (!bankMemo || !/^\d{6,19}$/.test(recipient?.account)) return null;
   const name = recipient.bank.trim().toLowerCase();
   const matches = banks.filter((bank) =>
@@ -29,17 +39,37 @@ function depositCode(order) {
       (s) => s.toLowerCase() === name,
     ),
   );
-  if (matches.length !== 1) return null;
+  if (new Set(matches.map((bank) => bank.bin)).size !== 1) return null;
   return QRPay.initVietQR({
     bankBin: matches[0].bin,
     bankNumber: recipient.account,
-    amount: String(order.amount),
+    amount: String(amount),
     purpose: bankMemo,
   }).build();
 }
 
 export function DepositQR({ order }) {
-  const content = depositCode(order);
+  return (
+    <TransferQR
+      recipient={order.terms.recipient}
+      amount={order.amount}
+      memo={order.terms.bankMemo}
+      alt={tr("VietQR của lệnh nạp này")}
+    />
+  );
+}
+
+export function TransferQR({
+  recipient,
+  amount,
+  memo,
+  alt,
+  downloadable = false,
+}) {
+  const content =
+    Number.isSafeInteger(amount) && amount > 0
+      ? transferCode(recipient, amount, memo)
+      : null;
   const [image, setImage] = useState(null);
   useEffect(() => {
     let current = true;
@@ -60,17 +90,17 @@ export function DepositQR({ order }) {
   if (!image || image.content !== content) return null;
   return (
     <figure className="deposit-qr">
-      <img
-        src={image.url}
-        width="216"
-        height="216"
-        alt={tr("VietQR của lệnh nạp này")}
-      />
+      <img src={image.url} width="216" height="216" alt={alt} />
       <figcaption>
         {tr(
           "Quét bằng ứng dụng ngân hàng. Kiểm tra tên người nhận và số tiền trước khi chuyển.",
         )}
       </figcaption>
+      {downloadable && (
+        <a href={image.url} download="N-Pay-VietQR.png">
+          {tr("Tải ảnh QR")}
+        </a>
+      )}
     </figure>
   );
 }

@@ -1,0 +1,283 @@
+import assert from "node:assert/strict";
+import { readQR } from "./read-qr.mjs";
+import { sendReceipt } from "./sepay-fixture.mjs";
+
+export async function checkTripBrowser({
+  page,
+  browser,
+  origin,
+  req,
+  users,
+  mobile,
+  authRoute,
+  receiver,
+  apiURL,
+}) {
+  await page.setViewportSize(
+    mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+  );
+  await page.getByRole("button", { name: "Tiếng Việt", exact: true }).click();
+  await page.goto(origin + "/");
+  await page.getByRole("link", { name: "Tạo chuyến đi", exact: true }).click();
+  await page.getByLabel("Tên chuyến đi").fill("Đà Lạt");
+  await page
+    .getByRole("button", { name: "Tạo chuyến đi", exact: true })
+    .click();
+  await page.getByRole("heading", { name: "Đà Lạt", exact: true }).waitFor();
+  const group = page.url().split("/").pop(),
+    path = "/groups/" + group;
+  const code = (await req(0, path)).fundCode;
+  assert.equal(
+    await page.getByLabel("Liên kết tham gia", { exact: true }).inputValue(),
+    origin + "/join?code=" + code,
+  );
+  await page
+    .getByRole("button", { name: "Đổi tên chuyến đi", exact: true })
+    .click();
+  await page
+    .getByLabel("Tên chuyến đi", { exact: true })
+    .fill("Đà Lạt cuối tuần");
+  await page
+    .getByRole("button", { name: "Lưu tên chuyến đi", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: "Đà Lạt cuối tuần", exact: true })
+    .waitFor();
+  await req(1, "/fund-codes/join", { code, group });
+  await page.reload();
+  await page.getByRole("link", { name: "Thêm hóa đơn" }).click();
+  // Render a known receipt and run the actual local OCR worker.
+  const fixture = await browser.newPage({
+    viewport: { width: 750, height: 500 },
+  });
+  await fixture.setContent(
+    '<main style="background:white;color:black;font:30px Arial;padding:35px;line-height:1.8">CAFE MOC<br>Tra dao 60.000<br>Banh mi 20.000<br>Tong cong 80.000</main>',
+  );
+  const photo = await fixture.locator("main").screenshot();
+  await fixture.close();
+  await page.getByLabel("Chọn ảnh có sẵn").setInputFiles({
+    name: "hoa-don.png",
+    mimeType: "image/png",
+    buffer: photo,
+  });
+  const item = page.getByLabel("Thành tiền 1", { exact: true });
+  await page.waitForFunction(
+    () => document.querySelector('input[value="60000"]'),
+    {},
+    { timeout: 65000 },
+  );
+  assert.equal(await item.inputValue(), "60000");
+  assert.equal(
+    await page.getByLabel("Tổng trên hóa đơn (₫)").inputValue(),
+    "80000",
+  );
+  await page.getByLabel("Tên quán hoặc hóa đơn").fill("Cà phê Mộc");
+  await page.getByLabel("Số suất 1", { exact: true }).fill("3");
+  await page.getByRole("button", { name: "Gửi để chọn món" }).click();
+  await page.getByRole("heading", { name: "Cà phê Mộc" }).waitFor();
+  const billPath = page.url();
+  const receiptId = new URL(billPath).pathname.split("/").pop();
+  await assert.rejects(
+    req(2, path + "/bills/" + receiptId + "/photo"),
+    /Không tìm thấy ảnh/,
+  );
+  await page.getByRole("button", { name: "Xem ảnh gốc" }).click();
+  await page.getByAltText("Ảnh hóa đơn", { exact: true }).waitFor();
+  await page.getByRole("spinbutton", { name: /Suất của tôi/ }).fill("1");
+  await page.locator('main input[type="checkbox"]').check();
+  await page.getByRole("button", { name: "Xác nhận món của tôi" }).click();
+  await page.getByRole("button", { name: "Cập nhật món của tôi" }).waitFor();
+  // Edit a real stored receipt and require all prior claims to be made again.
+  await page.getByRole("link", { name: "Sửa hóa đơn", exact: true }).click();
+  await page.getByLabel("Tên quán hoặc hóa đơn").fill("Cà phê Mộc đã sửa");
+  await page.getByRole("button", { name: "Lưu và yêu cầu chọn lại" }).click();
+  await page
+    .getByRole("heading", { name: "Cà phê Mộc đã sửa", exact: true })
+    .waitFor();
+  assert.deepEqual((await req(0, path)).trip.bills[0].choices, {});
+  await page.getByRole("button", { name: "Xem ảnh gốc" }).click();
+  await page.getByAltText("Ảnh hóa đơn", { exact: true }).waitFor();
+  await page.getByRole("spinbutton", { name: /Suất của tôi/ }).fill("1");
+  await page.locator('main input[type="checkbox"]').check();
+  await page.getByRole("button", { name: "Xác nhận món của tôi" }).click();
+  await page.getByRole("button", { name: "Cập nhật món của tôi" }).waitFor();
+  await page.getByRole("link", { name: "Về chuyến đi", exact: true }).click();
+  await page.getByLabel("Tìm hóa đơn", { exact: true }).fill("ca phe moc");
+  await page.getByRole("link", { name: /Cà phê Mộc đã sửa/ }).waitFor();
+  await page
+    .getByLabel("Trạng thái hóa đơn", { exact: true })
+    .selectOption("posted");
+  await page.getByText("Không có hóa đơn phù hợp.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Xóa bộ lọc" }).click();
+  if (process.env.NPAY_TRIP_SCREENSHOT)
+    await page.screenshot({
+      path:
+        process.env.NPAY_TRIP_SCREENSHOT + (mobile ? "-390.png" : "-1440.png"),
+      fullPage: true,
+    });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.getByRole("link", { name: "Công nợ", exact: true }).click();
+  await page
+    .getByText("Tài khoản nhận hoàn tiền của tôi", { exact: true })
+    .click();
+  await page
+    .getByLabel("Ngân hàng nhận", { exact: true })
+    .selectOption("970436");
+  await page
+    .getByLabel("Số tài khoản nhận", { exact: true })
+    .fill("0012345678");
+  await page.getByLabel("Tên chủ tài khoản", { exact: true }).fill("NGUYEN AN");
+  await page.getByRole("button", { name: "Lưu tài khoản nhận" }).click();
+  await page.getByRole("button", { name: "Sửa tài khoản nhận" }).waitFor();
+  assert.deepEqual((await req(1, path)).trip.payouts, {});
+
+  // A second browser signs in, selects their shared drink and records an instalment.
+  const member = await browser.newPage({
+    viewport: mobile
+      ? { width: 390, height: 844 }
+      : { width: 1440, height: 1000 },
+  });
+  try {
+    await member.route("**/auth-test/auth/v1/**", authRoute);
+    await member.goto(origin + "/join?code=" + code);
+    await member.waitForURL(/\/login\?next=/);
+    await member.getByLabel("Email", { exact: true }).fill(users[1].email);
+    await member
+      .getByLabel("Mật khẩu", { exact: true })
+      .fill("browser-test-password");
+    await member
+      .getByRole("button", { name: "Đăng nhập", exact: true })
+      .click();
+    await member
+      .getByRole("heading", { name: "Đà Lạt cuối tuần", exact: true })
+      .waitFor();
+    await member
+      .getByRole("button", { name: "Mở chuyến đi", exact: true })
+      .click();
+    await member.goto(origin + "/");
+    await member.getByLabel("Tìm chuyến đi", { exact: true }).fill("khong-co");
+    await member
+      .getByText("Không có chuyến đi phù hợp.", { exact: true })
+      .waitFor();
+    await member.getByLabel("Tìm chuyến đi", { exact: true }).fill("da lat");
+    await member
+      .getByRole("link", { name: /Đà Lạt cuối tuần/ })
+      .last()
+      .waitFor();
+    await member
+      .getByRole("link", { name: /Chọn món của tôi · Cà phê Mộc/ })
+      .click();
+    await member.getByRole("spinbutton", { name: /Suất của tôi/ }).fill("2");
+    await member.getByRole("button", { name: "Xác nhận món của tôi" }).click();
+    await member.getByText("Đã tính nợ", { exact: true }).waitFor();
+    assert.equal((await req(1, path)).ledger.debts[0].amount, 40000);
+    await member.getByRole("link", { name: "Xem công nợ" }).click();
+    await member
+      .getByText("Chuyển khoản hoặc ghi tiền đã trả", { exact: true })
+      .click();
+    await member.getByLabel("Số tiền đã trả (₫)").fill("10000");
+    const qr = member.getByAltText("VietQR hoàn tiền cho thành viên");
+    const decoded = await readQR(qr);
+    assert.ok(
+      decoded?.data.includes("970436") &&
+        decoded.data.includes("0012345678") &&
+        decoded.data.includes("540510000"),
+    );
+    assert.equal((await req(1, path)).ledger.debts[0].amount, 40000);
+    await member.getByRole("button", { name: "Báo đã trả" }).click();
+    await member
+      .getByText("Chờ người nhận xác nhận", { exact: true })
+      .waitFor();
+    await page.goto(origin + "/");
+    await page.getByRole("link", { name: /Xác nhận tiền đã nhận/ }).click();
+    await page.getByRole("button", { name: "Xác nhận đã nhận" }).click();
+    await page.getByText("Đã nhận tiền", { exact: true }).waitFor();
+    assert.equal((await req(1, path)).ledger.debts[0].amount, 30000);
+    assert.ok(
+      !(await req(0, "/me")).groups.find((g) => g.id === group).tasks.length,
+    );
+    await page.goto(billPath);
+    await page.getByText("Đã tính nợ", { exact: true }).waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.getByRole("button", { name: "English", exact: true }).click();
+    await page.goto(origin + "/g/" + group + "/debts");
+    await page
+      .getByRole("heading", { name: "Trip balances", exact: true })
+      .waitFor();
+    await req(2, "/fund-codes/join", { code, group });
+    assert.deepEqual((await req(2, path)).trip.payouts, {});
+    const cmds = path + "/commands/trip.";
+    const { bill: nextId } = await req(0, cmds + "bill", {
+      title: "Ve xe",
+      total: 30000,
+      payer: users[0].id,
+      people: users.map((u) => u.id),
+      items: [{ name: "Ve", amount: 30000, units: 3 }],
+    });
+    const itemId = (await req(0, path)).trip.bills.find((b) => b.id === nextId)
+      .items[0].id;
+    const take = (user, n) =>
+      req(user, cmds + "choose", {
+        bill: nextId,
+        items: n ? [itemId] : [],
+        counts: n ? { [itemId]: n } : {},
+      });
+    const race = await Promise.allSettled([take(0, 2), take(1, 2)]);
+    assert.equal(
+      race.filter((result) => result.status === "fulfilled").length,
+      1,
+    );
+    const other = race.findIndex((result) => result.status === "rejected");
+    await take(other, 0);
+    await take(2, 0);
+    const tasks = () =>
+      req(2, "/me").then((h) => h.groups.find((g) => g.id === group).tasks);
+    assert.ok(
+      (await tasks()).some((t) => t.id === nextId && t.kind === "review-items"),
+    );
+    await take(2, 1);
+    assert.ok(!(await tasks()).some((t) => t.id === nextId));
+    await req(0, cmds + "payout", {
+      bin: receiver.bin,
+      account: receiver.account,
+      holder: "NGUYEN AN",
+    });
+    await member.goto(origin + "/g/" + group + "/debts");
+    await member
+      .getByText("Trả qua SePay hoặc tiền mặt", { exact: true })
+      .click();
+    await member.getByLabel("Số tiền lần này (₫)").fill("12000");
+    await member
+      .getByRole("button", { name: "Tạo QR cho lần trả này" })
+      .click();
+    const qrBank = await readQR(
+      member.getByAltText("VietQR tự đối soát SePay"),
+    );
+    const transferMemo = qrBank.data.match(/NPAY[0-9A-F]{16}/)[0];
+    assert.ok(qrBank.data.includes(receiver.account));
+    for (const [id, amount] of [
+      [8191, 5000],
+      [8191, 5000],
+      [8192, 7000],
+    ]) {
+      assert.deepEqual(
+        await (
+          await sendReceipt(apiURL, receiver, transferMemo, id, amount)
+        ).json(),
+        { success: true },
+      );
+    }
+    await member.getByText(/Đã nhận đủ theo mã/).waitFor({ timeout: 16000 });
+    await member.getByText(/SePay #8192/).waitFor();
+  } finally {
+    await member.close();
+  }
+}

@@ -10,7 +10,7 @@ export function normalizeFundCode(value) {
   return /^\d{9}$/.test(code) ? code : "";
 }
 
-export function JoinFund({ initialCode = "" }) {
+export function JoinFund({ initialCode = "", trip = false }) {
   const { refresh } = useApp();
   const nav = useNavigate(),
     task = useTask();
@@ -38,25 +38,35 @@ export function JoinFund({ initialCode = "" }) {
     };
   }, [seed, setError]);
   return (
-    <Panel title={tr("Tham gia quỹ")}>
+    <Panel title={tr(trip ? "Tham gia chuyến đi" : "Tham gia quỹ")}>
       {loadingCode ? (
-        <p role="status">{tr("Đang kiểm tra mã quỹ…")}</p>
+        <p role="status">{tr("Đang kiểm tra mã…")}</p>
       ) : preview ? (
         <div>
           <p className="fund-code-caption">
-            {tr("Quỹ ứng với mã ")}
+            {tr(
+              preview.mode === "trip"
+                ? "Chuyến đi ứng với mã "
+                : "Quỹ ứng với mã ",
+            )}
             {displayCode(code)}
           </p>
           <h3 className="fund-match">{preview.name}</h3>
           <p>
-            {preview.currency === "VND"
-              ? tr("Quỹ VNĐ")
-              : tr("Quỹ Solana Devnet")}
+            {preview.mode === "trip"
+              ? tr("Chia chi phí theo món")
+              : preview.currency === "VND"
+                ? tr("Quỹ VNĐ")
+                : tr("Quỹ Solana Devnet")}
           </p>
           <p className="fund-code-caption">
             {preview.joined
-              ? tr("Bạn đã là thành viên của quỹ này.")
-              : tr("Bạn sẽ tham gia với số dư ban đầu bằng 0.")}
+              ? tr("Bạn đã là thành viên.")
+              : tr(
+                  preview.mode === "trip"
+                    ? "Tham gia để chụp bill và chọn món."
+                    : "Bạn sẽ tham gia với số dư ban đầu bằng 0.",
+                )}
           </p>
           <Feedback task={task} />
           <div className="actions">
@@ -78,12 +88,14 @@ export function JoinFund({ initialCode = "" }) {
                     code,
                     group: preview.group,
                   });
-                  await refresh();
+                  await refresh().catch(() => {});
                   nav("/g/" + result.group);
                 })
               }
             >
-              {preview.joined ? tr("Mở quỹ") : tr("Xác nhận tham gia")}
+              {preview.joined
+                ? tr(preview.mode === "trip" ? "Mở chuyến đi" : "Mở quỹ")
+                : tr("Xác nhận tham gia")}
             </Button>
           </div>
         </div>
@@ -92,12 +104,12 @@ export function JoinFund({ initialCode = "" }) {
           task={task}
           cta={tr("Kiểm tra mã")}
           submit={async () => {
-            if (!code) throw Error(tr("Mã quỹ gồm 9 chữ số."));
+            if (!code) throw Error(tr("Mã tham gia gồm 9 chữ số."));
             setPreview(await api("/fund-codes/preview", { code }));
           }}
         >
           <Field
-            label={tr("Mã quỹ")}
+            label={tr(trip ? "Mã chuyến đi" : "Mã quỹ")}
             hint={tr("Nhập 9 chữ số do điều phối viên chia sẻ.")}
           >
             <input

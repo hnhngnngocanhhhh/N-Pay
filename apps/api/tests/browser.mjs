@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { checkTripBrowser } from "./trip-browser.mjs";
+import { checkAccountBrowser } from "./account-browser.mjs";
+import {testReceiver} from "./sepay-fixture.mjs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import jsQR from "jsqr";
+import { readQR } from "./read-qr.mjs";
 import { setBankAccess } from "../src/bank.js";
 import { createServer as viteServer } from "vite";
 import { cluster, freePort } from "./cluster.js";
@@ -38,6 +41,7 @@ async function checkScreens(width, height) {
       return jwt;
     };
     const tokens = users.map(token);
+    const receiver=testReceiver(users[0].id);
     await pool.query(
       "create schema auth;create table auth.users(id uuid primary key,email text,raw_app_meta_data jsonb)",
     );
@@ -50,6 +54,7 @@ async function checkScreens(width, height) {
       },
       {
         origins: true,
+        sepay:[receiver],
         registration: {
           secret: randomUUID(),
           mail: async (m) => {
@@ -166,7 +171,7 @@ async function checkScreens(width, height) {
       await page.goto(origin + "/welcome");
       await page
         .locator("main")
-        .getByRole("link", { name: "Tạo nhóm", exact: true })
+        .getByRole("link", { name: "Tạo chuyến đi", exact: true })
         .first()
         .click();
     } else {
@@ -183,12 +188,11 @@ async function checkScreens(width, height) {
     await page.getByLabel("Mật khẩu", { exact: true }).fill(pw);
     await page.getByLabel("Nhập lại mật khẩu").fill(pw);
     await page.getByRole("button", { name: "Đặt mật khẩu" }).click();
-    await heading(5, "Tổng quan cá nhân");
-    await page.getByLabel("Mã quỹ", { exact: true }).waitFor();
+    await heading(5, "Chuyến đi của tôi");
+    await page.getByLabel("Mã chuyến đi", { exact: true }).waitFor();
     await visit(6, "/profile", "Tài khoản của tôi");
     const groupName = "Hội bạn thân";
-    await page.goto(origin + "/");
-    await page.getByRole("link", { name: "+ Tạo quỹ", exact: true }).click();
+    await page.goto(origin + "/legacy-new");
     await page.getByLabel("Tên quỹ").fill(groupName);
     await page.getByLabel("Ngân hàng giữ quỹ").fill("Vietcombank (970436)");
     await page.getByLabel("Số tài khoản nhận tiền").fill("012345");
@@ -293,14 +297,14 @@ async function checkScreens(width, height) {
     await peer.route("**/auth-test/auth/v1/**", authRoute);
     peer.on("pageerror", (e) => errors.push(e.message));
     await peer.goto(origin + "/welcome");
-    await peer.getByRole("link", { name: "Tôi có mã quỹ" }).click();
-    const codeField = peer.getByLabel("Mã quỹ", { exact: true });
+    await peer.getByRole("link", { name: "Tôi có mã chuyến đi" }).click();
+    const codeField = peer.getByLabel("Mã chuyến đi", { exact: true });
     await codeField.fill("12");
     await peer.getByRole("button", { name: "Đăng nhập để tiếp tục" }).click();
     await peer.getByRole("alert").waitFor();
     await codeField.fill(width < 700 ? sharedCode : previousCode);
     await peer.getByRole("button", { name: "Đăng nhập để tiếp tục" }).click();
-    await peer.waitForURL(origin + "/login?next=join");
+    await peer.waitForURL(origin + "/login?next=%2Fjoin");
     if (width < 700) {
       await peer.getByRole("link", { name: "Tạo tài khoản" }).click();
       await peer.getByLabel("Email", { exact: true }).fill(users[2].email);
@@ -335,7 +339,7 @@ async function checkScreens(width, height) {
     await peer.getByRole("button", { name: "Kiểm tra mã" }).click();
     await peer.getByRole("button", { name: "Mở quỹ", exact: true }).click();
     await peer.waitForURL(origin + base);
-    await peer.goto(origin + "/");
+    await peer.goto(origin + "/funds");
     await peer
       .getByRole("list")
       .getByRole("link", { name: new RegExp(groupName) })
@@ -369,27 +373,7 @@ async function checkScreens(width, height) {
       (o) => o.id === depositId,
     );
     const qrImage = page.getByAltText("VietQR của lệnh nạp này");
-    await qrImage.waitFor();
-    const pixels = await qrImage.evaluate(async (img) => {
-      await img.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-      return {
-        width: canvas.width,
-        height: canvas.height,
-        bytes: Array.from(
-          ctx.getImageData(0, 0, canvas.width, canvas.height).data,
-        ),
-      };
-    });
-    const qr = jsQR(
-      Uint8ClampedArray.from(pixels.bytes),
-      pixels.width,
-      pixels.height,
-    );
+    const qr = await readQR(qrImage);
     assert.ok(qr?.data.includes("00069704360106012345"));
     assert.ok(qr.data.includes("5406300000"));
     assert.ok(qr.data.includes(firstOrder.terms.bankMemo));
@@ -587,7 +571,7 @@ async function checkScreens(width, height) {
       total: 120000,
       participants: [users[0].id, users[1].id],
     });
-    await visit(5, "/", "Tổng quan cá nhân");
+    await visit(5, "/funds", "Tổng quan cá nhân");
     await page.getByRole("heading", { name: "Chờ bạn duyệt" }).waitFor();
     assert.equal(
       await page
@@ -637,10 +621,12 @@ async function checkScreens(width, height) {
       .getByRole("heading", { name: "Loan details", exact: true })
       .waitFor();
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    await checkTripBrowser({page,browser,origin,req,users,authRoute,mobile: width<700,receiver,apiURL});
+    await checkAccountBrowser({browser,origin,users,tokens,authRoute,mobile: width<700});
     assert.deepEqual(errors, []);
     assert.equal(visited.size, 30);
     console.log(
-      "30/30 screens, real API navigation, mobile layouts and EN switch passed.",
+      `Passed at ${width}px: OCR, portion claims, task inbox, decoded repayment VietQR, language switching and 30 navigation screens.`,
     );
   } catch (error) {
     if (activePage)

@@ -12,11 +12,14 @@
     "reconcile": "node --env-file-if-exists=.env src/reconcile.js"
   },
   "dependencies": {
-    "express": "^5.1.0",
-    "pg": "^8.16.0",
-    "cors": "^2.8.5",
+    "@solana/web3.js": "^1.98.4",
+    "@vercel/functions": "^4.0.0",
     "bs58": "^6.0.0",
-    "@solana/web3.js": "^1.98.4"
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "nodemailer": "^10.6.6",
+    "pg": "^8.16.0",
+    "vietnam-qr-pay": "^1.6.0"
   },
   "devDependencies": {
     "embedded-postgres": "^18.1.0-beta.16"

@@ -1,6 +1,20 @@
-# Bàn giao N-Pay
+# Bàn giao N-Pay — phiên bản quỹ trả trước
+
+Tài liệu này ghi nhận hành vi của sổ quỹ cũ. Luồng chính hiện tại là [hóa đơn và công nợ chuyến đi](cai-dat.md#4-hóa-đơn-và-công-nợ-chuyến-đi).
 
 Sau khi đăng nhập, tổng quan cá nhân hiển thị số dư, khoản giữ, các quỹ và yêu cầu cần tài khoản đó duyệt. Tài khoản mới có thể tạo quỹ hoặc nhập mã 9 chữ số do điều phối viên chia sẻ. PostgreSQL lưu mã quỹ và tư cách thành viên. Migration 006 cũng cấp mã cho các quỹ đã có.
+
+## Bổ sung ngày 07/12/2026
+
+- Thêm quên/đổi mật khẩu qua Supabase Auth, kiểm tra liên kết hết hạn và giữ đường dẫn chuyến đi sau đăng nhập. URL quay lại chỉ được trỏ tới đường dẫn nội bộ.
+- Chia sẻ liên kết tham gia, đổi tên chuyến đi, tìm tên không dấu và lọc trạng thái chuyến đi/hóa đơn.
+- Người đăng/người ứng tiền được sửa hóa đơn chưa chốt. Mọi lựa chọn phải xác nhận lại; sửa đồng thời kiểm tra phiên bản; ảnh và nội dung cùng commit hoặc cùng rollback; lịch sử API lưu nội dung hóa đơn trước/sau.
+- Xử lý lỗi kết nối và lỗi hiển thị; không báo thất bại cho lệnh đã lưu chỉ vì lần tải lại sau đó lỗi. Bổ sung nhãn truy cập cho trường nhập/chọn và tách bundle thư viện khỏi mã ứng dụng.
+- `npm run doctor` kiểm tra cấu hình; `npm run dev:full` chạy web/API trong một cửa sổ. Kiểm thử khởi động thật xác nhận `/healthz`, frontend và việc dừng cả hai tiến trình.
+
+Kết quả kiểm chứng của lần bổ sung: **24/24 kiểm thử Node đạt**, bộ Chrome **30 màn hình cũ ở mỗi kích thước 1440 và 390 px** cùng các luồng chuyến đi, sửa hóa đơn, tìm/lọc, liên kết tham gia, OCR, VietQR/SePay và khôi phục mật khẩu đều đạt. `npm run build` và build với cấu hình public mẫu đều thành công. Bản build public được mở bằng Chrome ở desktop/mobile để kiểm tra tải bundle, trang chủ, đăng nhập, khôi phục và liên kết không hợp lệ. Ảnh kiểm tra nằm trong `test-results/` (Git bỏ qua).
+
+Các kiểm thử dùng PostgreSQL tạm và phản hồi xác thực/email kiểm soát được. Máy hiện chưa có các tệp cấu hình thật của Supabase/Resend, nên chưa xác nhận gửi thư và đăng nhập trên dịch vụ thật. Làm theo [hướng dẫn cấu hình](cai-dat.md), gồm SMTP và Redirect URLs cho khôi phục mật khẩu. Không có thao tác push, publish hoặc deploy trong lần bổ sung này.
 
 ## Màn hình và luồng sử dụng
 

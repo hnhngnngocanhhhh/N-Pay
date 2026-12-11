@@ -9,13 +9,24 @@ import {
 } from "react-router-dom";
 import { auth, configured, register } from "./client";
 import { AuthHeader, Field, Form, Panel, Notice, useTask } from "./ui";
+import { returnPath } from "../../../shared/return-path.mjs";
 export function AuthPage({ step, signedIn }) {
   const [query] = useSearchParams();
   const invite = query.get("invite")?.match(/^[0-9a-f-]{36}$/i)?.[0];
-  const joining = !invite && query.get("next") === "join";
+  const next = query.get("next");
+  const destination = invite
+    ? "/join/" + invite
+    : next === "join"
+      ? "/join"
+      : returnPath(next);
+  const joining = !invite && destination.split("?")[0] === "/join";
   const { state } = useLocation();
   const joinState = joining ? state : null;
-  const suffix = invite ? "?invite=" + invite : joining ? "?next=join" : "";
+  const suffix = invite
+    ? "?invite=" + invite
+    : next
+      ? "?next=" + encodeURIComponent(next === "join" ? "join" : destination)
+      : "";
   const [proof] = useState(() => sessionStorage.getItem("npay-proof"));
   const task = useTask(),
     nav = useNavigate(),
@@ -41,7 +52,9 @@ export function AuthPage({ step, signedIn }) {
   }
   async function submit(d) {
     if (!configured)
-      throw Error(tr("Thiếu cấu hình kết nối dịch vụ. Xem README của dự án."));
+      throw Error(
+        tr("Dịch vụ tài khoản chưa được kết nối. Vui lòng thử lại sau."),
+      );
     if (step === "signup") {
       sessionStorage.setItem("npay-name", d.name || "");
       return send(d.email.trim().toLowerCase());
@@ -77,7 +90,7 @@ export function AuthPage({ step, signedIn }) {
       });
       if (error) throw error;
     }
-    nav(invite ? "/join/" + invite : joining ? "/join" : "/", {
+    nav(destination, {
       state: joinState,
     });
   }
@@ -110,16 +123,14 @@ export function AuthPage({ step, signedIn }) {
                 : invite
                   ? tr("Đăng nhập bằng email được mời để xem lời mời vào nhóm.")
                   : joining
-                    ? tr(
-                        "Đăng nhập để kiểm tra mã và xem quỹ bạn muốn tham gia.",
-                      )
-                    : tr("Truy cập quỹ và các hoạt động của nhóm.")}
+                    ? tr("Đăng nhập để kiểm tra mã và tham gia chuyến đi.")
+                    : tr(
+                        "Đăng nhập để xem chuyến đi, chọn món và theo dõi công nợ.",
+                      )}
         </p>
         {!configured && (
           <Notice>
-            {tr(
-              "Ứng dụng cần kết nối Supabase và API. Hãy cấu hình các biến VITE trong README.",
-            )}
+            {tr("Dịch vụ tài khoản chưa được kết nối. Vui lòng thử lại sau.")}
           </Notice>
         )}
         {step === "login" &&
@@ -205,6 +216,9 @@ export function AuthPage({ step, signedIn }) {
           </button>
         )}
         <div className="auth-bottom">
+          {step === "login" && (
+            <Link to="/forgot-password">{tr("Quên mật khẩu?")}</Link>
+          )}
           {step === "login" ? (
             <Link to={"/signup" + suffix} state={joinState}>
               {tr("Tạo tài khoản")}

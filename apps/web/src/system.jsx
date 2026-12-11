@@ -126,7 +126,10 @@ export function Profile({ wallet = false }) {
           <Notice type="success">{note}</Notice>
         </Form>
         <div className="actions">
-          <Link to="/wallet">{tr("Ví Solana của tôi →")}</Link>
+          <Link to="/reset-password">{tr("Đổi mật khẩu")}</Link>
+          {home.groups.some((g) => g.currency === "DEV") && (
+            <Link to="/wallet">{tr("Ví Solana của tôi →")}</Link>
+          )}
           <Button
             secondary
             onClick={() =>

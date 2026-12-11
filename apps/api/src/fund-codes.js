@@ -26,7 +26,7 @@ export async function findFundByCode(db, user, body, joining = false) {
   const row = (
     await db.query(
       `select g.id, g.state->>'name' name, g.state->>'currency' currency,
-       g.state->'members'->(g.state->>'owner')->>'status' as owner_status,
+       g.state ? 'trip' as is_trip, g.state->'members'->(g.state->>'owner')->>'status' as owner_status,
        g.state->'members'->$2::text as me
      from npay.fund_codes c join npay.groups g on g.id=c.group_id
      where c.code=$1 and c.revoked_at is null`,
@@ -47,6 +47,7 @@ export async function findFundByCode(db, user, body, joining = false) {
   return {
     group: row.id,
     name: row.name,
+    ...(row.is_trip ? { mode: "trip" } : {}),
     currency: row.currency,
     joined: Boolean(row.me && row.me.status !== "left"),
   };

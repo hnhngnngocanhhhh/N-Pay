@@ -11,6 +11,8 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "doctor": "node scripts/doctor.mjs",
+    "dev:full": "node scripts/dev.mjs",
     "bank-access": "npm run bank-access -w @npay/api --",
     "dev": "npm run dev -w @npay/web",
     "api": "npm run dev -w @npay/api",

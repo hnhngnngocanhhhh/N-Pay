@@ -9,7 +9,8 @@ import "./dashboard.css";
 
 export function Dashboard() {
   const { home } = useApp();
-  const { groups, user, invites } = home;
+  const { user, invites } = home;
+  const groups = home.groups.filter(g=>!g.is_trip);
   const [selected, setSelected] = useState("VND");
   const [showAll, setShowAll] = useState(false);
   const pending = groups
@@ -35,7 +36,7 @@ export function Dashboard() {
         title={tr("Tổng quan cá nhân")}
         sub={tr("Xin chào, ") + user.name}
       >
-        <Button to="/new">{tr("+ Tạo quỹ")}</Button>
+        <Button to="/new">{tr("Tạo chuyến đi")}</Button>
       </Heading>
       <section className="balance-sheet" aria-label={tr("Số dư cá nhân")}>
         <div className="balance-lead">
