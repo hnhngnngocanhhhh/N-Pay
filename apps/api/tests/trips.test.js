@@ -131,6 +131,60 @@ test("Receipt text retains line totals and distinguishes printed total from fees
   );
 });
 
+test("Mobile receipt pairs named lines with prices and excludes the status bar and tender", () => {
+  const text = [
+    "16:48 „!i ®* Œ%9",
+    "‹ Chỉ tiết hoá đơn về.",
+    "1. Trà sữa Pangcha chuẩn Thái - Ly",
+    "200.000 x1 200.000",
+    "2. Sữa bịch 711 - Chocolate - Bịch",
+    "15.000 x1 15.000",
+    "3. Sữa bịch 711 - Chuối - Bịch",
+    "15.000 x1 15.000",
+    "4. Bánh Sandwich nướng - Cái",
+    "15.000 x2 30.000",
+    "Tổng 5SP 260.000 đ",
+    "Khách đã trả 260.000 đ",
+    "Thanh toán tiền mặt hoặc chuyển",
+    "khoản",
+  ].join("\n");
+  assert.deepEqual(parseReceipt(text), {
+    title: "",
+    total: 260000,
+    adjustment: 0,
+    items: [
+      { name: "Trà sữa Pangcha chuẩn Thái - Ly", amount: 200000, units: 1 },
+      { name: "Sữa bịch 711 - Chocolate - Bịch", amount: 15000, units: 1 },
+      { name: "Sữa bịch 711 - Chuối - Bịch", amount: 15000, units: 1 },
+      { name: "Bánh Sandwich nướng - Cái", amount: 30000, units: 2 },
+    ],
+  });
+});
+
+test("Two-line labels keep product numbers; missing labels and unverified quantities are not guessed", () => {
+  assert.deepEqual(parseReceipt("Tổng tiền: 20.000 đ\nTrà sen 20.000").items, [
+    { name: "Trà sen", amount: 20000 },
+  ]);
+  const receipt = parseReceipt(
+    [
+      "15.000 x1 15.000",
+      "1. Sữa 711",
+      "15.000 × 2 30.000",
+      "Trà sen 20.000 x3 40.000",
+      "Khách đã trả 70.000",
+    ].join("\n"),
+  );
+  assert.deepEqual(receipt, {
+    title: "",
+    total: null,
+    adjustment: 0,
+    items: [
+      { name: "Sữa 711", amount: 30000, units: 2 },
+      { name: "Trà sen", amount: 40000 },
+    ],
+  });
+});
+
 test("Counted items reserve portions, allow revisions and preserve whole-dong totals", () => {
   const [an, binh] = [randomUUID(), randomUUID()];
   const people = [an, binh];

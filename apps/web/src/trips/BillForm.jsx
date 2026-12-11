@@ -32,6 +32,7 @@ export function BillForm({ bill }) {
     [progress, setProgress] = useState(null),
     [message, setMessage] = useState("");
   const scanLock = useRef(false);
+  const manualTitle = useRef(Boolean(bill?.title));
   const sum =
     items.reduce((s, i) => s + Number(i.amount || 0), 0) + Number(adjust);
   const difference = total === "" ? null : Number(total) - sum;
@@ -50,7 +51,7 @@ export function BillForm({ bill }) {
       setPhoto(image);
       const result = await readReceipt(image, setProgress);
       setItems(result.items.length ? result.items : [blank()]);
-      setTitle(result.title);
+      if (!manualTitle.current) setTitle(result.title);
       setAdjust(String(result.adjustment));
       setTotal(result.total === null ? "" : String(result.total));
       setMessage(
@@ -137,7 +138,7 @@ export function BillForm({ bill }) {
             (bill && (bill.revision || 1) !== revision)
           }
         >
-          <div className="trip-columns">
+          <div className="trip-columns receipt-columns">
             <Panel title={tr("Ảnh hóa đơn")}>
               {bill?.photo && !photo && (
                 <p className="muted">
@@ -179,12 +180,24 @@ export function BillForm({ bill }) {
               {message && <Notice>{message}</Notice>}
             </Panel>
             <Panel title={tr("Kiểm tra hóa đơn")}>
-              <Field label={tr("Tên quán hoặc hóa đơn")}>
+              <Field
+                label={tr("Tên quán hoặc hóa đơn")}
+                hint={
+                  photo && progress === null && !title.trim()
+                    ? tr(
+                        "Chưa đọc được tên quán. Bạn có thể tự đặt tên hóa đơn.",
+                      )
+                    : undefined
+                }
+              >
                 <input
                   value={title}
                   required
                   maxLength={160}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    manualTitle.current = Boolean(e.target.value.trim());
+                    setTitle(e.target.value);
+                  }}
                 />
               </Field>
               <Field label={tr("Người đã trả cho quán")}>

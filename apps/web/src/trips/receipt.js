@@ -1,37 +1,91 @@
-// Vietnamese receipts usually print the line total in the rightmost column.
+const moneyPattern = String.raw`-?(?:\d{1,3}(?:[.,]\d{3})+|\d{1,3}(?: \d{3})+|\d+)(?:[.,]00)?`;
+const endPrice = new RegExp(
+  `(?:^|[\\s:])(${moneyPattern})\\s*(?:₫|đ|vnd|d)?$`,
+  "i",
+);
+const unitThenCount = new RegExp(
+  `(?:^|\\s)(${moneyPattern})\\s*[x×]\\s*(\\d{1,3})$`,
+  "i",
+);
+const countThenUnit = new RegExp(
+  `(?:^|\\s)(\\d{1,3})\\s*(?:[x×]\\s*|\\s+)(${moneyPattern})$`,
+  "i",
+);
+const itemNumber = /^\d{1,3}[.)](?!\d)\s*/;
+
+function dong(value) {
+  return Number(value.replace(/[.,]00$/, "").replace(/[., ]/g, ""));
+}
+
+// Match a printed quantity in either column order. The total always comes
+// from the rightmost column, even when the printed multiplication disagrees.
+function itemPrice(line) {
+  const price = line.match(endPrice);
+  if (!price) return null;
+  const amount = dong(price[1]);
+  const prefix = line.slice(0, price.index).trim();
+  const unitFirst = prefix.match(unitThenCount);
+  const columns = unitFirst || prefix.match(countThenUnit);
+  if (!columns) return { name: prefix, amount };
+  const quantity = Number(columns[unitFirst ? 2 : 1]);
+  const unitPrice = dong(columns[unitFirst ? 1 : 2]);
+  const name = prefix.slice(0, columns.index).trim();
+  if (quantity > 0 && unitPrice * quantity === amount)
+    return { name, amount, units: quantity };
+  // Without a multiplication sign the trailing numbers can be part of a label.
+  return { name: /[x×]/i.test(columns[0]) ? name : prefix, amount };
+}
+
 export function parseReceipt(text) {
   const items = [];
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
   let total = null,
     adjustment = 0,
+    afterItems = false,
     title = "";
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) continue;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     const plain = line
       .normalize("NFD")
       .replace(/\p{M}/gu, "")
       .replace(/đ/gi, "d")
       .toLowerCase();
-    const price = line.match(
-      /(-?(?:\d{1,3}(?:[.,]\d{3})+|\d{1,3}(?: \d{3})+|\d+))(?:[.,]00)?\s*(?:₫|đ|vnd|d)?\s*$/i,
-    );
-    if (!price) {
+    if (
+      /^\s*\d{1,2}:\d{2}\b|tam tinh|sub\s*total|tong tien hang|tong so luong|khach (?:da )?(?:dua|tra)|tien (mat|thua|tra lai)|chuyen khoan|so tai khoan|thanh toan (bang|qua|tien mat)|^tien the\b|^vietqr\b|change|cash|dia chi|mst|dien thoai|hotline|tel:|ngay |so hd|so bill|hoa don so|ma hd|tien khach/.test(
+        plain,
+      )
+    )
+      continue;
+    let row = itemPrice(line);
+    // Some point-of-sale apps put the whole item label on one line and
+    // only numbers on the next. Pair before interpreting digits in the name.
+    const next = lines[i + 1] && itemPrice(lines[i + 1]);
+    if (
+      next &&
+      !next.name &&
+      /\p{L}/u.test(line) &&
+      (!row || itemNumber.test(line) || next.units)
+    ) {
+      row = { ...next, name: line };
+      i++;
+    }
+    if (!row) {
       if (
         !title &&
-        /\p{L}/u.test(line) &&
-        !/hoa don|receipt|invoice/.test(plain)
+        !items.length &&
+        total === null &&
+        !itemNumber.test(line) &&
+        !/hoa don|receipt|invoice/.test(plain) &&
+        /\p{L}{2}/u.test(line)
       )
         title = line;
       continue;
     }
-    const n = Number(price[1].replace(/[., ]/g, ""));
+    const n = row.amount;
     if (!Number.isSafeInteger(n) || n === 0 || Math.abs(n) > 2147483647)
-      continue;
-    if (
-      /tam tinh|sub\s*total|tong tien hang|tong so luong|khach (dua|tra)|tien (mat|thua|tra lai)|chuyen khoan|so tai khoan|thanh toan (bang|qua)|^tien the\b|^vietqr\b|change|cash|dia chi|mst|dien thoai|hotline|tel:|ngay |so hd|so bill|hoa don so|ma hd|tien khach/.test(
-        plain,
-      )
-    )
       continue;
     if (
       /tong cong|tong tien|thanh toan|grand total|^total\b|phai tra|^tong\s/.test(
@@ -39,6 +93,7 @@ export function parseReceipt(text) {
       )
     ) {
       total = n;
+      if (items.length) afterItems = true;
       continue;
     }
     if (/giam gia|chiet khau|discount/.test(plain)) {
@@ -49,21 +104,9 @@ export function parseReceipt(text) {
       adjustment += n;
       continue;
     }
-    const prefix = line.slice(0, price.index).trim();
-    // Trust a quantity only when the printed unit price confirms the line total.
-    const columns = prefix.match(
-      /\s+(\d{1,3})\s*(?:[x×]\s*|\s+)(\d{1,3}(?:[.,]\d{3})+|\d+)$/i,
-    );
-    const units = columns && Number(columns[1]);
-    const counted =
-      units > 1 && units * Number(columns[2].replace(/[.,]/g, "")) === n;
-    const name = (counted ? prefix.slice(0, columns.index) : prefix)
-      .trim()
-      .replace(/\s+(?:\d+[.,]?\d*\s*[x×]\s*)?\d{1,3}(?:[.,]\d{3})+\s*$/, "")
-      .replace(/\s+\d+\s*$/, "")
-      .trim();
-    if (n > 0 && /\p{L}/u.test(name))
-      items.push({ name, amount: n, ...(counted ? { units } : {}) });
+    const name = row.name.replace(itemNumber, "").trim();
+    if (!afterItems && n > 0 && /\p{L}/u.test(name))
+      items.push({ ...row, name });
   }
   return { title, items, total, adjustment };
 }

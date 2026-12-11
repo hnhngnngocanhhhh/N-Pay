@@ -70,10 +70,12 @@ export async function checkTripBrowser({
     viewport: { width: 750, height: 500 },
   });
   await fixture.setContent(
-    '<main style="background:white;color:black;font:30px Arial;padding:35px;line-height:1.8">CAFE MOC<br>Tra dao 60.000<br>Banh mi 20.000<br>Tong cong 80.000</main>',
+    '<main style="background:white;color:black;font:30px Arial;padding:35px;line-height:1.8">CAFE MOC<br>1. Tra dao<br>20.000 x3 60.000<br>Banh mi 20.000<br>Tong cong 80.000<br>Khach da tra 80.000</main>',
   );
   const photo = await fixture.locator("main").screenshot();
   await fixture.close();
+  const receiptTitle = page.getByLabel("Tên quán hoặc hóa đơn");
+  await receiptTitle.fill("Cà phê Mộc");
   await page.getByLabel("Chọn ảnh có sẵn").setInputFiles({
     name: "hoa-don.png",
     mimeType: "image/png",
@@ -86,6 +88,12 @@ export async function checkTripBrowser({
     { timeout: 65000 },
   );
   assert.equal(await item.inputValue(), "60000");
+  assert.equal(await receiptTitle.inputValue(), "Cà phê Mộc");
+  assert.equal(
+    await page.getByLabel("Số suất 1", { exact: true }).inputValue(),
+    "3",
+  );
+  assert.equal(await page.getByLabel(/^Tên món \d+$/).count(), 2);
   assert.equal(
     await page.getByLabel("Tổng trên hóa đơn (₫)").inputValue(),
     "80000",
@@ -93,8 +101,6 @@ export async function checkTripBrowser({
   await page.getByLabel("Tổng trên hóa đơn (₫)").fill("79900");
   await page.getByText(/Tổng các món và điều chỉnh đang vượt.*100/).waitFor();
   await page.getByLabel("Tổng trên hóa đơn (₫)").fill("80000");
-  await page.getByLabel("Tên quán hoặc hóa đơn").fill("Cà phê Mộc");
-  await page.getByLabel("Số suất 1", { exact: true }).fill("3");
   await page.getByRole("button", { name: "Gửi để chọn món" }).click();
   await page.getByRole("heading", { name: "Cà phê Mộc" }).waitFor();
   const billPath = page.url();

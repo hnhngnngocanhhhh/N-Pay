@@ -7,6 +7,11 @@
 .trip-columns .panel {
   min-width: 0;
 }
+@media (min-width: 761px) {
+  .receipt-columns {
+    grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.4fr);
+  }
+}
 .trip-home-list {
   display: grid;
   gap: 18px;

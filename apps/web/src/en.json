@@ -869,6 +869,7 @@
   "Mã bản ghi": "Record ID",
   "Thành viên chưa có khoản chi, ứng tiền hoặc hoàn tiền đã xác nhận.": "This member has no finalized expenses, advances or confirmed repayments.",
   "OCR chưa đọc được tổng tiền. Hãy nhập tổng in trên hóa đơn.": "OCR could not read the total. Enter the total printed on the receipt.",
+  "Chưa đọc được tên quán. Bạn có thể tự đặt tên hóa đơn.": "No merchant name was recognized. You can name the receipt yourself.",
   "Tổng các món và điều chỉnh còn thiếu": "Items and adjustments fall short of the receipt total by",
   "Tổng các món và điều chỉnh đang vượt": "Items and adjustments exceed the receipt total by"
 }
