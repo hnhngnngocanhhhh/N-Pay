@@ -31,9 +31,9 @@ export async function record(db, g, before, actor, kind, details) {
   }
   if (g.trip) {
     const changedBills = {};
+    const previousBills = new Map(before.trip?.bills.map((b) => [b.id, b]));
     for (const bill of g.trip.bills) {
-      const previous =
-        before.trip?.bills.find((entry) => entry.id === bill.id) ?? null;
+      const previous = previousBills.get(bill.id) ?? null;
       if (!isDeepStrictEqual(bill, previous))
         changedBills[bill.id] = { before: previous, after: bill };
     }

@@ -4,18 +4,23 @@ import { Field, Form, Button, useApp, useTask } from "../ui";
 import { tr } from "../locale";
 import { funds } from "../client";
 
-export function RepaymentAccount() {
+export function RepaymentAccount({ advance = false }) {
   const { g, uid, cmd } = useApp(),
     task = useTask();
   const current = g.trip.payouts?.[uid];
   const [editing, setEditing] = useState(false);
+  const [showAccountQR, setShowAccountQR] = useState(false);
   return (
     <details className="trip-account">
-      <summary>{tr("Tài khoản nhận hoàn tiền của tôi")}</summary>
-      <p>
+      <summary>
         {tr(
-          "Thông tin này hiển thị cho người đang nợ bạn trong chuyến đi này.",
+          advance
+            ? "Tài khoản nhận góp trước"
+            : "Tài khoản nhận hoàn tiền của tôi",
         )}
+      </summary>
+      <p>
+        {tr("Người chuyển tiền nhìn thấy tài khoản nhận khi mở mã QR của họ.")}
       </p>
       {current && !editing && (
         <p>
@@ -31,6 +36,27 @@ export function RepaymentAccount() {
             )}
           </small>
         </p>
+      )}
+      {current && !editing && (
+        <details
+          open={showAccountQR}
+          onToggle={(e) => setShowAccountQR(e.currentTarget.open)}
+        >
+          <summary>{tr("Mã QR tài khoản của tôi")}</summary>
+          {showAccountQR && (
+            <TransferQR
+              recipient={{ bank: current.bin, account: current.account }}
+              accountOnly
+              downloadable
+              alt={tr("VietQR tài khoản nhận")}
+            />
+          )}
+          <p>
+            {tr(
+              "Để ghi nhận cho từng người, hãy dùng mã của khoản góp hoặc khoản hoàn tương ứng.",
+            )}
+          </p>
+        </details>
       )}
       {current && !current.sepay && !editing && (
         <details>
@@ -67,6 +93,7 @@ export function RepaymentAccount() {
               account: v.account.trim(),
               holder: v.holder.trim(),
             });
+            setShowAccountQR(true);
             setEditing(false);
           }}
         >

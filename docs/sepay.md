@@ -1,5 +1,13 @@
 # Nhận hoàn tiền qua SePay
 
+## Góp trước cho chuyến đi
+
+Trong **Góp trước**, người tạo chuyến đặt mức góp ban đầu và chọn người thu. Người thu lưu ngân hàng cùng số tài khoản. Người góp hoặc người thu có thể tạo VietQR theo thành viên và số tiền. Mã cá nhân hiển thị cho hai bên và có thể tải thành ảnh. QR tài khoản chung để người quét tự nhập số tiền.
+
+Với tài khoản đã kết nối SePay, mã riêng có tiền tố NPAY. Tiền vào được cộng theo số tiền ngân hàng báo, kể cả góp nhiều đợt hoặc dư so với mức dự kiến. Giao dịch đến sau khi đóng mã cần người nhận đối chiếu. Khi dùng VietQR thủ công, người góp báo đã chuyển đúng số tiền, người thu kiểm tra sao kê rồi xác nhận trong **Công nợ**. Việc quét mã không ghi tiền vào sổ.
+
+**Thiếu mức góp ban đầu** so sánh tiền góp thực nhận với mức người tạo chuyến đặt. **Còn phải trả** và **Cần nhận lại** là số dư ròng từ các hóa đơn đã chốt, tiền ứng và các lần góp, hoàn hoặc trả đã xác nhận. Khi có nhiều người ứng, mở **Công nợ** để xem từng cặp và QR hoàn tương ứng. Người thu giữ tiền trực tiếp tại ngân hàng.
+
 Trong **Công nợ**, người trả chọn **Trả qua SePay hoặc tiền mặt**, nhập số tiền thực tế rồi bấm **Tạo QR cho lần trả này**. Khi nhận được giao dịch đúng tài khoản và nội dung chuyển khoản, N-Pay cập nhật số nợ theo số tiền ngân hàng báo có.
 
 ## Kết nối tài khoản nhận

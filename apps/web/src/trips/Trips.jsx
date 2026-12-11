@@ -264,6 +264,17 @@ function Pair({ d }) {
             </Form>
           </details>
         ))}
+      {uid === d.to &&
+        !pending &&
+        g.trip.payouts?.[uid] &&
+        (g.trip.payouts[uid].sepay ? (
+          <SepayStart debt={d} receiving />
+        ) : (
+          <details>
+            <summary>{tr("Mã QR nhận hoàn tiền")}</summary>
+            <RepaymentQR debt={d} amount={d.amount} />
+          </details>
+        ))}
     </article>
   );
 }
@@ -353,7 +364,9 @@ export function TripDebts() {
                     {tr(p.channel === "cash" ? "Tiền mặt" : "Chuyển khoản")}
                   </small>
                 )}
-                {p.method?.startsWith("sepay") ? (
+                {p.purpose === "advance" && <small>{tr("Góp trước")}</small>}
+                {p.method?.startsWith("sepay") ||
+                p.method === "advance_manual" ? (
                   <SepayDetails payment={p} />
                 ) : (
                   <small>
@@ -419,6 +432,9 @@ export function TripOverview() {
           tr("thành viên")
         }
       >
+        <Button secondary to={base + "/advances"}>
+          {tr("Góp trước")}
+        </Button>
         {!g.trip.closed && (
           <Button to={base + "/bills/new"}>{tr("Thêm hóa đơn")}</Button>
         )}
@@ -464,7 +480,11 @@ export function TripOverview() {
           <TripTools />
           <p>
             {Object.values(g.members)
-              .map((m) => m.name)
+              .map((m) =>
+                g.verifiedMembers?.includes(m.id)
+                  ? m.name + " (" + tr("Đã xác minh") + ")"
+                  : m.name,
+              )
               .join(" · ")}
           </p>
           <button

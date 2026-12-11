@@ -1,5 +1,6 @@
 import express from "express";
 import { receiptChain, DEVNET } from "./receipt-chain.js";
+import { registerIdentity, diditProvider, drainIdentity } from "./identity.js";
 import {
   processPostedProof,
   cronAuthorized,
@@ -32,6 +33,7 @@ export function createApp(
     sepay = sepayConnections(),
     defer = () => {},
     chain = receiptChain({ seed: null }),
+    identity = diditProvider(),
   } = {},
 ) {
   const app = express();
@@ -71,7 +73,11 @@ export function createApp(
       "Không có quyền.",
       401,
     );
-    res.set("Cache-Control", "no-store").json(await drainProofs(pool, chain));
+    const [result] = await Promise.all([
+      drainProofs(pool, chain),
+      drainIdentity(pool, identity),
+    ]);
+    res.set("Cache-Control", "no-store").json(result);
   });
   app.use("/api", async (req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -80,6 +86,7 @@ export function createApp(
     req.user = await authenticate(token);
     next();
   });
+  registerIdentity(app, pool, identity);
   const write = (fn) => async (req, res) => {
     const result = await once(
       pool,
@@ -140,6 +147,12 @@ export function createApp(
   app.get("/api/me", async (req, res) => {
     if (Date.now() >= nextProofSweep) {
       nextProofSweep = Date.now() + 60_000;
+      if (identity)
+        defer(
+          drainIdentity(pool, identity, 2).catch(() =>
+            console.warn("Identity sweep deferred"),
+          ),
+        );
       defer(
         drainProofs(pool, chain, 3).catch(() =>
           console.warn("Receipt proof sweep deferred"),

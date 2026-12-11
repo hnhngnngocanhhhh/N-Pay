@@ -486,6 +486,66 @@ export async function checkTripBrowser({
     }
     await member.getByText(/Đã nhận đủ theo mã/).waitFor({ timeout: 16000 });
     await member.getByText(/SePay #8192/).waitFor();
+    await page.getByRole("button", { name: "Tiếng Việt", exact: true }).click();
+    await page.goto(origin + "/g/" + group);
+    await page.getByRole("link", { name: "Góp trước", exact: true }).click();
+    await page.getByLabel("Mức góp ban đầu mỗi người (₫)").fill("100000");
+    await page.getByRole("button", { name: "Lưu mức góp" }).click();
+    await page.getByLabel("Tạo mã cho thành viên").selectOption(users[1].id);
+    await page.getByRole("button", { name: "Tạo QR góp trước" }).click();
+    const advanceQR = await readQR(
+      page.getByAltText("VietQR tự đối soát SePay"),
+    );
+    assert.ok(
+      advanceQR.data.includes(receiver.account) &&
+        advanceQR.data.includes("100000"),
+    );
+    const advanceCode = advanceQR.data.match(/NPAY[0-9A-F]{16}/)[0];
+    assert.deepEqual(
+      await (
+        await sendReceipt(apiURL, receiver, advanceCode, 8200, 100000)
+      ).json(),
+      { success: true },
+    );
+    await page.getByText(/Đã góp 100.000/).waitFor({ timeout: 16000 });
+    await req(0, cmds + "payout", {
+      bin: receiver.bin,
+      account: "09123456789",
+      holder: "TEST",
+    });
+    await member.goto(origin + "/g/" + group + "/advances");
+    await member.getByLabel("Số tiền góp lần này (₫)").fill("12345");
+    await member.getByRole("button", { name: "Tạo QR góp trước" }).click();
+    const manualQR = await readQR(member.getByAltText("VietQR góp trước"));
+    assert.ok(
+      manualQR.data.includes("09123456789") &&
+        manualQR.data.includes("12345") &&
+        /GOP[0-9A-F]{16}/.test(manualQR.data),
+    );
+    await member
+      .getByRole("button", { name: "Tôi đã chuyển đúng số tiền" })
+      .click();
+    await member
+      .getByRole("link", { name: "Xem khoản đang chờ xác nhận" })
+      .waitFor();
+    await page.goto(origin + "/g/" + group + "/debts");
+    await page
+      .getByText("Tài khoản nhận hoàn tiền của tôi", { exact: true })
+      .click();
+    await page.getByText("Mã QR tài khoản của tôi", { exact: true }).click();
+    assert.ok(
+      (await readQR(page.getByAltText("VietQR tài khoản nhận"))).data.includes(
+        "09123456789",
+      ),
+    );
+    await page
+      .getByRole("button", { name: "Xác nhận đã nhận", exact: true })
+      .click();
+    await page.goto(origin + "/profile");
+    await page.getByRole("link", { name: "Xác minh CCCD" }).click();
+    await page
+      .getByText("Dịch vụ xác minh CCCD chưa được kết nối.", { exact: true })
+      .waitFor();
     const { bill: cancelled } = await req(1, cmds + "bill", {
       title: "Hóa đơn hủy",
       total: 5000,

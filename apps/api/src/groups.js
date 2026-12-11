@@ -117,7 +117,12 @@ export async function home(db, user) {
 export async function groupView(db, user, id, connections = []) {
   check(uuid(id), "Mã nhóm không hợp lệ.", 404);
   const row = (
-    await db.query("select state,revision from npay.groups where id=$1", [id])
+    await db.query(
+      `select state,revision,array(select owner from npay.identity_checks
+      where status='verified' and owner in (select jsonb_object_keys(state->'members')::uuid)) as verified_members
+      from npay.groups where id=$1`,
+      [id],
+    )
   ).rows[0];
   check(row?.state.currency === "VND", "Không tìm thấy nhóm.", 404);
   member(row.state, user.id);
@@ -134,8 +139,21 @@ export async function groupView(db, user, id, connections = []) {
       ? {
           trip: {
             ...row.state.trip,
+            ...(trip.advancePlan && {
+              advancePlan: {
+                ...trip.advancePlan,
+                hasAccount: Boolean(trip.payouts?.[trip.advancePlan.collector]),
+                sepay: Boolean(
+                  connectionFor(
+                    connections,
+                    trip.advancePlan.collector,
+                    trip.payouts?.[trip.advancePlan.collector],
+                  ),
+                ),
+              },
+            }),
             payments: trip.payments.map((p) =>
-              publicSepayPayment(p, user.id, connections),
+              publicSepayPayment(p, user.id, connections, trip.payouts),
             ),
             payouts: Object.fromEntries(
               Object.entries(trip.payouts ?? {})
@@ -153,6 +171,7 @@ export async function groupView(db, user, id, connections = []) {
               : {},
           },
           ledger,
+          verifiedMembers: row.verified_members,
         }
       : {}),
     fundCode:
@@ -283,8 +302,16 @@ export async function command(
       );
     }
     const result =
-      kind === "trip.sepay-request"
-        ? await requestSepay(db, g, user.id, p, now, connections)
+      kind === "trip.sepay-request" || kind === "trip.advance-request"
+        ? await requestSepay(
+            db,
+            g,
+            user.id,
+            p,
+            now,
+            connections,
+            kind === "trip.advance-request",
+          )
         : kind === "trip.sepay-review"
           ? reviewSepay(g, user.id, p, now)
           : applyTripCommand(g, user.id, kind, p, now);

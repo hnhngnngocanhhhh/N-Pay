@@ -32,7 +32,7 @@ export function BankNames() {
 }
 
 function transferCode(recipient, amount, bankMemo) {
-  if (!bankMemo || !/^\d{6,19}$/.test(recipient?.account)) return null;
+  if (!/^\d{6,19}$/.test(recipient?.account)) return null;
   const name = recipient.bank?.trim().toLowerCase();
   if (!name) return null;
   const matches = banks.filter((bank) =>
@@ -44,8 +44,8 @@ function transferCode(recipient, amount, bankMemo) {
   return QRPay.initVietQR({
     bankBin: matches[0].bin,
     bankNumber: recipient.account,
-    amount: String(amount),
-    purpose: bankMemo,
+    ...(amount && { amount: String(amount) }),
+    ...(bankMemo && { purpose: bankMemo }),
   }).build();
 }
 
@@ -66,9 +66,10 @@ export function TransferQR({
   memo,
   alt,
   downloadable = false,
+  accountOnly = false,
 }) {
   const content =
-    Number.isSafeInteger(amount) && amount > 0
+    accountOnly || (Number.isSafeInteger(amount) && amount > 0 && memo)
       ? transferCode(recipient, amount, memo)
       : null;
   const [result, setResult] = useState(null);

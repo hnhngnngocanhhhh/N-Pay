@@ -37,6 +37,12 @@ import { BillForm } from "./trips/BillForm";
 import { Bill } from "./trips/Bill";
 import { TripSummary } from "./trips/TripSummary";
 import { MemberStatement } from "./trips/MemberStatement";
+const Advances = lazy(() =>
+  import("./trips/Advances").then((m) => ({ default: m.Advances })),
+);
+const Identity = lazy(() =>
+  import("./Identity").then((m) => ({ default: m.Identity })),
+);
 import "./styles.css";
 globalThis.Buffer ||= Buffer;
 function useSnapshot(path) {
@@ -88,10 +94,12 @@ function Page({ path, g }) {
   if (root === "legacy-new") return <CreateFund />;
   if (root === "wallet") return <Navigate replace to="/funds" />;
   if (root === "profile") return <Profile />;
+  if (root === "identity") return <Identity />;
   if (root === "g" && g) {
     if (g.trip) {
       if (!section) return <TripOverview />;
       if (section === "debts") return <TripDebts />;
+      if (section === "advances") return <Advances />;
       if (section === "summary") {
         if (!item) return <TripSummary />;
         return Object.hasOwn(g.members, item) ? (
@@ -151,10 +159,23 @@ function Workspace({ homeRead, gid, path, uid }) {
         if (gid) read.retry();
       }
     };
-    const timer = setInterval(onFocus, g?.trip ? 5000 : 45000);
+    // The group balance needs prompt bank updates. The home inbox changes less often.
+    const homeTimer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        homeRead.retry();
+        if (gid && !g?.trip) read.retry();
+      }
+    }, 45000);
+    const groupTimer =
+      g?.trip &&
+      setInterval(() => {
+        if (document.visibilityState === "visible") read.retry();
+      }, 5000);
+    if (!gid) homeRead.retry();
     window.addEventListener("focus", onFocus);
     return () => {
-      clearInterval(timer);
+      clearInterval(homeTimer);
+      clearInterval(groupTimer);
       window.removeEventListener("focus", onFocus);
     };
   }, [gid, Boolean(g?.trip)]);

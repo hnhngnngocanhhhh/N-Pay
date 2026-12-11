@@ -50,6 +50,7 @@ export function Profile() {
           <Notice type="success">{note}</Notice>
         </Form>
         <div className="actions">
+          <Link to="/identity">{tr("Xác minh CCCD")}</Link>
           <Link to="/reset-password">{tr("Đổi mật khẩu")}</Link>
           <Button
             secondary

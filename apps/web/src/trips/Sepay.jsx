@@ -5,14 +5,20 @@ import { tr } from "../locale";
 import { Button, Field, Form, Feedback, useApp, useTask } from "../ui";
 import { TransferQR, transferBankName } from "../bank";
 
-export function SepayStart({ debt }) {
+export function SepayStart({ debt, receiving = false }) {
   const nav = useNavigate();
   const { cmd } = useApp(),
     task = useTask(),
     [cash, setCash] = useState(false);
   return (
     <details>
-      <summary>{tr("Trả qua SePay hoặc tiền mặt")}</summary>
+      <summary>
+        {tr(
+          receiving
+            ? "Tạo mã QR nhận hoàn tiền"
+            : "Trả qua SePay hoặc tiền mặt",
+        )}
+      </summary>
       <Form
         task={task}
         cta={tr(cash ? "Ghi đã trả tiền mặt" : "Tạo QR cho lần trả này")}
@@ -21,6 +27,7 @@ export function SepayStart({ debt }) {
             cash ? "trip.payment" : "trip.sepay-request",
             {
               to: debt.to,
+              ...(receiving && { from: debt.from }),
               amount: Number(v.amount),
               ...(cash ? { channel: "cash" } : {}),
             },
@@ -28,16 +35,18 @@ export function SepayStart({ debt }) {
           nav({ search: "?payment=" + payment }, { replace: true });
         }}
       >
-        <Field label={tr("Cách trả")}>
-          <select
-            aria-label={tr("Cách trả")}
-            value={cash ? "cash" : "sepay"}
-            onChange={(e) => setCash(e.target.value === "cash")}
-          >
-            <option value="sepay">SePay · VietQR</option>
-            <option value="cash">{tr("Tiền mặt")}</option>
-          </select>
-        </Field>
+        {!receiving && (
+          <Field label={tr("Cách trả")}>
+            <select
+              aria-label={tr("Cách trả")}
+              value={cash ? "cash" : "sepay"}
+              onChange={(e) => setCash(e.target.value === "cash")}
+            >
+              <option value="sepay">SePay · VietQR</option>
+              <option value="cash">{tr("Tiền mặt")}</option>
+            </select>
+          </Field>
+        )}
         <Field label={tr("Số tiền lần này (₫)")}>
           <input
             name="amount"
@@ -67,16 +76,30 @@ export function SepayDetails({ payment: p }) {
     task = useTask();
   const due =
     g.ledger.debts.find((d) => d.from === p.from && d.to === p.to)?.amount || 0;
-  const qrAmount = Math.min(due, p.amount - (p.credited || 0));
+  const remainder = p.amount - (p.credited || 0);
+  const qrAmount =
+    p.purpose === "advance" ? remainder : Math.min(due, remainder);
+  const manual = p.method === "advance_manual";
   return (
     <div>
       <small>
-        {tr(statuses[p.status])} ·{" "}
+        {tr(
+          manual
+            ? {
+                awaiting_transfer: "Chờ chuyển khoản",
+                pending: "Chờ người thu xác nhận",
+                rejected: "Người thu chưa nhận tiền",
+              }[p.status] || statuses[p.status]
+            : statuses[p.status],
+        )}{" "}
+        ·{" "}
         {p.providerId
           ? "SePay #" + p.providerId
           : p.method === "sepay_request"
             ? tr("Yêu cầu SePay")
-            : "SePay"}
+            : manual
+              ? "VietQR"
+              : "SePay"}
       </small>
       {p.bankReference && (
         <p>
@@ -90,7 +113,7 @@ export function SepayDetails({ payment: p }) {
       )}
       {p.status === "awaiting_transfer" && [p.from, p.to].includes(uid) && (
         <>
-          {p.from === uid && p.transferTo && qrAmount > 0 && (
+          {p.transferTo && qrAmount > 0 && (
             <div>
               <p>
                 {transferBankName(p.transferTo.bin)} · {p.transferTo.account}
@@ -106,15 +129,29 @@ export function SepayDetails({ payment: p }) {
                 }}
                 amount={qrAmount}
                 memo={p.code}
-                alt={tr("VietQR tự đối soát SePay")}
+                alt={tr(
+                  manual ? "VietQR góp trước" : "VietQR tự đối soát SePay",
+                )}
                 downloadable
               />
               <p>
                 {tr(
-                  "Giữ nguyên nội dung chuyển khoản. Công nợ sẽ cập nhật khi SePay báo tiền vào.",
+                  manual
+                    ? "Người thu kiểm tra sao kê rồi xác nhận số tiền."
+                    : "Giữ nguyên nội dung chuyển khoản. Công nợ sẽ cập nhật khi SePay báo tiền vào.",
                 )}
               </p>
             </div>
+          )}
+          {manual && uid === p.from && (
+            <Button
+              disabled={task.busy}
+              onClick={() =>
+                task.run(() => cmd("trip.advance-report", { payment: p.id }))
+              }
+            >
+              {tr("Tôi đã chuyển đúng số tiền")}
+            </Button>
           )}
           <details>
             <summary>{tr("Đóng mã chuyển khoản")}</summary>

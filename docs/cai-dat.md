@@ -192,6 +192,12 @@ Sau khi hóa đơn được chốt, API lưu mã băm và giá trị ngẫu nhi�
 - API xử lý hàng đợi ngay sau khi chốt. Nút kiểm tra có thể tiếp tục giao dịch đang chờ. Vercel Cron yêu cầu **CRON_SECRET** và thử lại các biên nhận đến hạn hằng ngày. Mã ngẫu nhiên, ảnh và dữ liệu chi tiết chỉ được đọc trên máy chủ.
 - Kiểm thử tích hợp dùng PostgreSQL tạm và Solana validator cục bộ. Với Solana CLI, Python và `solders` đã cài, chạy `python -B apps/api/tests/receipt-proof/run_integrated.py` từ thư mục gốc.
 
+### Kết nối xác minh CCCD
+
+Chạy migration 010 và cấu hình **DIDIT_API_KEY**, **DIDIT_WORKFLOW_ID** trên máy chủ. Dùng ứng dụng Didit live, cấp quyền tạo, đọc quyết định và xóa phiên. Cấu hình workflow cho căn cước Việt Nam, kiểm tra người thật và đối chiếu khuôn mặt. Cho phép URL trả về `/identity` trên origin đầu tiên trong **WEB_ORIGIN**. Cấu hình thời hạn lưu tối thiểu bên Didit và tắt lưu mẫu sinh trắc. [Tạo phiên](https://docs.didit.me/sessions-api/create-session) · [Thời hạn lưu](https://docs.didit.me/console/data-retention)
+
+Thành viên chọn **Tài khoản của tôi → Xác minh CCCD** và đồng ý trước khi sang Didit. N-Pay đọc quyết định bằng API máy chủ, đối chiếu mã phiên, workflow, tham chiếu người dùng và các kiểm tra bắt buộc. N-Pay chỉ lưu trạng thái cùng siêu dữ liệu vận hành của phiên. Ảnh, số căn cước và kết quả thô không ghi vào cơ sở dữ liệu, nhật ký hay Solana. Người cùng chuyến chỉ thấy nhãn **Đã xác minh**. Sau khi lưu kết quả, API yêu cầu Didit xóa phiên và mẫu sinh trắc bằng `privacy_erasure`. Tác vụ định kỳ thử lại khi nhà cung cấp gián đoạn và đóng các phiên dở quá 7 ngày. [Quyết định](https://docs.didit.me/sessions-api/retrieve-session) · [Xóa phiên](https://docs.didit.me/sessions-api/delete-session)
+
 ### Nếu setup bị kẹt
 
 | Hiện tượng | Kiểm tra đầu tiên |

@@ -69,11 +69,30 @@ function balance(trip, from, to) {
   );
 }
 
-export async function requestSepay(db, g, actor, p, now, connections) {
+export async function requestSepay(
+  db,
+  g,
+  actor,
+  p,
+  now,
+  connections,
+  advance = false,
+) {
   const trip = g.trip,
-    from = actor,
-    to = p.to,
+    from = p.from ?? actor,
+    to = advance ? trip.advancePlan?.collector : p.to,
     n = amount(p.amount);
+  if (advance) {
+    check(
+      !trip.closed && trip.advancePlan,
+      "Chuyến chưa mở góp trước hoặc đã kết thúc.",
+    );
+  }
+  check(
+    actor === from || actor === to,
+    "Bạn không được tạo mã cho hai người khác.",
+    403,
+  );
   check(
     g.members[from]?.status === "active" &&
       g.members[to]?.status === "active" &&
@@ -81,8 +100,14 @@ export async function requestSepay(db, g, actor, p, now, connections) {
     "Người nhận không hợp lệ.",
     422,
   );
-  const connection = connectionFor(connections, to, trip.payouts?.[to]);
-  check(connection, "Tài khoản nhận chưa kết nối SePay.");
+  const payout = trip.payouts?.[to];
+  const connection = connectionFor(connections, to, payout);
+  check(
+    payout && (advance || connection),
+    advance
+      ? "Người thu cần lưu tài khoản nhận."
+      : "Tài khoản nhận chưa kết nối SePay.",
+  );
   check(
     !trip.payments.some(
       (s) =>
@@ -92,13 +117,17 @@ export async function requestSepay(db, g, actor, p, now, connections) {
     ),
     "Hãy xử lý lần trả đang mở trước.",
   );
-  check(n <= balance(trip, from, to), "Số tiền vượt quá khoản còn nợ.");
+  if (!advance)
+    check(n <= balance(trip, from, to), "Số tiền vượt quá khoản còn nợ.");
   const id = randomUUID(),
-    code = "NPAY" + randomBytes(8).toString("hex").toUpperCase();
-  await db.query(
-    "insert into npay.sepay_codes(code,group_id,payment) values ($1,$2,$3)",
-    [code, g.id, id],
-  );
+    code =
+      (connection ? "NPAY" : "GOP") +
+      randomBytes(8).toString("hex").toUpperCase();
+  if (connection)
+    await db.query(
+      "insert into npay.sepay_codes(code,group_id,payment) values ($1,$2,$3)",
+      [code, g.id, id],
+    );
   trip.payments.push({
     id,
     from,
@@ -106,25 +135,29 @@ export async function requestSepay(db, g, actor, p, now, connections) {
     amount: n,
     credited: 0,
     code,
-    tag: connection.tag,
+    ...(connection && { tag: connection.tag }),
+    ...(advance && { purpose: "advance" }),
     created: now,
     status: "awaiting_transfer",
-    method: "sepay_request",
+    method: connection ? "sepay_request" : "advance_manual",
   });
   return { payment: id };
 }
 
 // Group members can see the ledger. Bank details and the transfer memo are only
 // needed by the two people involved in the request.
-export function publicSepayPayment(p, viewer, connections) {
+export function publicSepayPayment(p, viewer, connections, payouts) {
   if (p.method === "sepay" && p.from !== viewer && p.to !== viewer) {
     const { providerId, bankReference, ...shared } = p;
     return shared;
   }
-  if (p.method !== "sepay_request") return p;
+  if (!["sepay_request", "advance_manual"].includes(p.method)) return p;
   const { tag, code, ...entry } = p;
   if (p.from !== viewer && p.to !== viewer) return entry;
-  const c = connections.find((c) => c.tag === tag);
+  const c =
+    p.method === "advance_manual"
+      ? payouts?.[p.to]
+      : connections.find((c) => c.tag === tag);
   return {
     ...entry,
     code,
@@ -217,8 +250,9 @@ async function receive(db, c, p) {
   check(Number.isSafeInteger(n) && n > 0, "Số tiền SePay không hợp lệ.", 422);
   const auto =
     intent.status === "awaiting_transfer" &&
-    n <= intent.amount - intent.credited &&
-    n <= balance(trip, intent.from, intent.to);
+    (intent.purpose === "advance" ||
+      (n <= intent.amount - intent.credited &&
+        n <= balance(trip, intent.from, intent.to)));
   const inserted = await db.query(
     "insert into npay.sepay_receipts(transaction_id,code,amount,outcome) values ($1,$2,$3,$4) on conflict(transaction_id) do nothing returning transaction_id",
     [p.id, code, n, auto ? "credited" : "review"],
@@ -233,6 +267,7 @@ async function receive(db, c, p) {
     to: intent.to,
     amount: n,
     method: "sepay",
+    ...(intent.purpose === "advance" && { purpose: "advance" }),
     providerId: String(p.id),
     ...(typeof p.referenceCode === "string" && p.referenceCode.length <= 120
       ? { bankReference: p.referenceCode }

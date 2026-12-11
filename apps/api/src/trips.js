@@ -98,6 +98,34 @@ export function applyTripCommand(g, actor, kind, p, now) {
     else trip.budgets[actor] = amount(p.amount);
     return {};
   }
+  if (kind === "trip.advance-plan") {
+    check(actor === g.owner, "Chỉ người tạo chuyến được đặt mức góp.", 403);
+    check(!trip.closed, "Chuyến đi đã kết thúc.");
+    check(
+      uuid(p.collector) && g.members[p.collector]?.status === "active",
+      "Người thu không hợp lệ.",
+      422,
+    );
+    check(
+      !trip.advancePlan ||
+        trip.advancePlan.collector === p.collector ||
+        !trip.payments.some((s) => s.purpose === "advance"),
+      "Đã có mã góp cho người thu hiện tại.",
+    );
+    trip.advancePlan = { collector: p.collector, target: amount(p.target) };
+    return {};
+  }
+  if (kind === "trip.advance-report") {
+    const entry = trip.payments.find((s) => s.id === p.payment);
+    check(
+      entry?.method === "advance_manual" && entry.from === actor,
+      "Chỉ người góp được báo đã chuyển.",
+      403,
+    );
+    check(entry.status === "awaiting_transfer", "Mã góp này đã đóng.");
+    entry.status = "pending";
+    return { payment: entry.id };
+  }
   if (kind === "trip.rename") {
     check(actor === g.owner, "Chỉ người tạo chuyến được đổi tên.", 403);
     check(p.previous === g.name, "Tên chuyến đi đã thay đổi. Hãy tải lại.");
@@ -148,6 +176,12 @@ export function applyTripCommand(g, actor, kind, p, now) {
       "Vẫn còn hóa đơn đang chọn món.",
     );
     trip.closed = now;
+    for (const entry of trip.payments) {
+      if (entry.purpose === "advance" && entry.status === "awaiting_transfer") {
+        entry.status = "bank_cancelled";
+        entry.resolved = now;
+      }
+    }
     return {};
   }
   if (kind === "trip.payment") {
