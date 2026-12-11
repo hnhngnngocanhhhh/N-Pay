@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { canonical, check, transaction, uuid } from "./db.js";
-import { MAINNET } from "./receipt-chain.js";
+import { DEVNET } from "./receipt-chain.js";
 import { setTimeout as sleep } from "node:timers/promises";
 
 function digest(groupId, bill, image, salt) {
@@ -80,8 +80,8 @@ export async function advanceProof(pool, chain, gid, bid, manual = false) {
           signature: row.signature,
           issuer: row.issuer,
           slot,
-          ...(chain.genesis === MAINNET && {
-            explorer: "https://explorer.solana.com/tx/" + row.signature,
+          ...(chain.genesis === DEVNET && {
+            explorer: "https://explorer.solana.com/tx/" + row.signature + "?cluster=devnet",
           }),
         }),
       };

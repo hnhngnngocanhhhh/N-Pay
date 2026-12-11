@@ -14,18 +14,25 @@ import {
   verifySignature,
 } from "@solana/kit";
 
-export const MAINNET = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+export const DEVNET = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
 const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 const commitment = { commitment: "finalized" };
 
 export function receiptChain({
   seed = process.env.RECEIPT_SOLANA_SEED,
-  url = process.env.RECEIPT_SOLANA_RPC || "https://api.mainnet-beta.solana.com",
-  genesis = MAINNET,
+  url = process.env.RECEIPT_SOLANA_RPC || "https://api.devnet.solana.com",
+  genesis = DEVNET,
   previousIssuers = (process.env.RECEIPT_PREVIOUS_ISSUERS || "")
     .split(",")
     .filter(Boolean),
 } = {}) {
+  const endpoint = new URL(url);
+  if (genesis === "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d")
+    throw Error("Receipt signing is disabled on Mainnet");
+  if (genesis === DEVNET && endpoint.protocol !== "https:")
+    throw Error("Devnet RPC requires HTTPS");
+  if (genesis !== DEVNET && endpoint.hostname !== "127.0.0.1")
+    throw Error("A local test validator must use loopback");
   let key;
   async function signer() {
     if (!seed) return null;
@@ -35,8 +42,6 @@ export function receiptChain({
     return key;
   }
   async function rpc(method, ...params) {
-    if (genesis === MAINNET && new URL(url).protocol !== "https:")
-      throw Error("Mainnet RPC requires HTTPS");
     const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

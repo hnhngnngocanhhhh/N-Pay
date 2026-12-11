@@ -1,9 +1,9 @@
 {
   "Kiểm tra biên nhận": "Verify receipt",
   "Đang kiểm tra biên nhận…": "Verifying receipt…",
-  "Đang chờ Solana xác nhận biên nhận.": "Waiting for receipt finality on Solana.",
-  "Biên nhận khớp với bằng chứng đã chốt trên Solana.": "The receipt matches the finalized proof on Solana.",
-  "Ví phí của N-Pay đang chờ nạp SOL. Biên nhận chưa được ghi lên Solana.": "N-Pay’s fee wallet needs SOL. This receipt has not been recorded on Solana yet.",
+  "Đang chờ Solana Devnet xác nhận biên nhận.": "Waiting for receipt finality on Solana Devnet.",
+  "Biên nhận khớp với bằng chứng đã chốt trên Solana Devnet.": "The receipt matches the finalized proof on Solana Devnet.",
+  "Ví N-Pay đang chờ SOL thử nghiệm để ghi biên nhận lên Devnet.": "N-Pay’s wallet is waiting for test SOL to record the receipt on Devnet.",
   "N-Pay chưa cấu hình ví ký biên nhận.": "N-Pay’s receipt signer has not been configured.",
   "Đang chờ hạn mức phí của N-Pay. Hệ thống sẽ thử lại.": "Waiting for N-Pay’s fee allowance. The system will retry.",
   "Chưa tra cứu được bằng chứng trên Solana. Hãy thử lại sau.": "The proof could not be checked on Solana. Try again later.",

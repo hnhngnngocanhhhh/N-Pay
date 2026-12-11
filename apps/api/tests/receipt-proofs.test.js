@@ -5,6 +5,22 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { cluster } from "./cluster.js";
 import { createApp } from "../src/http.js";
 import { localTestChain } from "./receipt-proof/local-chain.mjs";
+import { DEVNET, receiptChain } from "../src/receipt-chain.js";
+
+test("Receipt RPCs must identify as Devnet before a production bill can be signed", async (t) => {
+  const mainnet = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+  const chain = receiptChain({ seed: null, url: "https://rpc.example.invalid" });
+  assert.equal(chain.genesis, DEVNET);
+  assert.throws(() => receiptChain({ genesis: mainnet }), /disabled on Mainnet/);
+  let reportedNetwork = mainnet;
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    assert.equal(JSON.parse(options.body).method, "getGenesisHash");
+    return Response.json({ result: reportedNetwork });
+  });
+  await assert.rejects(chain.checkNetwork(), /Unexpected Solana network/);
+  reportedNetwork = DEVNET;
+  await chain.checkNetwork();
+});
 
 test("Posted receipts are queued atomically, membership gated and checked against the original photo", async (t) => {
   const { pool, close } = await cluster();

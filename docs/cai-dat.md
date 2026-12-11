@@ -185,10 +185,10 @@ Gmail SMTP cần máy chủ cho phép kết nối ra cổng 465. Gói Free trong
 
 ### Xác thực biên nhận trên Solana
 
-Sau khi hóa đơn được chốt, API lưu mã băm và giá trị ngẫu nhiên riêng của biên nhận trong PostgreSQL. Ví phí của N-Pay ký một giao dịch Memo lên Mainnet. Thành viên mở hóa đơn và chọn **Kiểm tra biên nhận** để đối chiếu nội dung, phần chia và ảnh gốc với giao dịch đã đạt `finalized`. Với hóa đơn đã chốt trước khi có tính năng, lần kiểm tra đầu tiên ghi bằng chứng cho nội dung còn lưu tại thời điểm đó. Người nhận hoặc SePay xác nhận việc thanh toán.
+Sau khi hóa đơn được chốt, API lưu mã băm và giá trị ngẫu nhiên riêng của biên nhận trong PostgreSQL. Ví phí của N-Pay ký một giao dịch Memo trên Solana Devnet bằng SOL thử nghiệm. Thành viên mở hóa đơn và chọn **Kiểm tra biên nhận** để đối chiếu nội dung, phần chia và ảnh gốc với giao dịch đã đạt `finalized`. Với hóa đơn đã chốt trước khi có tính năng, lần kiểm tra đầu tiên ghi bằng chứng cho nội dung còn lưu tại thời điểm đó. Người nhận hoặc SePay xác nhận việc thanh toán.
 
 - Chạy migration 009 trước khi triển khai API. Cấu hình secret **RECEIPT_SOLANA_SEED** ở backend bằng seed Ed25519 32 byte mã hóa base64 của ví phí riêng. Địa chỉ công khai của ví nằm tại [điểm tra cứu ví ký](https://nnn-pay.cv/api/receipt-issuer). Khi thay khóa, giữ địa chỉ công khai của các ví ký cũ trong **RECEIPT_PREVIOUS_ISSUERS**, phân cách bằng dấu phẩy.
-- Nạp SOL vào ví phí để duy trì số dư theo yêu cầu của mạng. API cho phép tối đa 100 lần cấp chữ ký trong 24 giờ và tối đa 5.000 lamport cho một chữ ký. Thành viên tiếp tục dùng VNĐ. Có thể cấu hình **RECEIPT_SOLANA_RPC** để dùng RPC Mainnet có lịch sử giao dịch.
+- Người vận hành lấy SOL thử nghiệm cho ví phí từ [Solana Devnet Faucet](https://faucet.solana.com/). API kiểm tra mã định danh của Devnet trước khi xử lý giao dịch, cho phép tối đa 100 lần cấp chữ ký trong 24 giờ và tối đa 5.000 lamport thử nghiệm cho một chữ ký. Thành viên tiếp tục dùng VNĐ. **RECEIPT_SOLANA_RPC** có thể trỏ đến một RPC HTTPS khác của Devnet.
 - API xử lý hàng đợi ngay sau khi chốt. Nút kiểm tra có thể tiếp tục giao dịch đang chờ. Vercel Cron yêu cầu **CRON_SECRET** và thử lại các biên nhận đến hạn hằng ngày. Mã ngẫu nhiên, ảnh và dữ liệu chi tiết chỉ được đọc trên máy chủ.
 - Kiểm thử tích hợp dùng PostgreSQL tạm và Solana validator cục bộ. Với Solana CLI, Python và `solders` đã cài, chạy `python -B apps/api/tests/receipt-proof/run_integrated.py` từ thư mục gốc.
 

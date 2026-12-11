@@ -4,10 +4,10 @@ import { tr } from "../locale";
 import { Button } from "../ui";
 
 const messages = {
-  pending: "Đang chờ Solana xác nhận biên nhận.",
-  verified: "Biên nhận khớp với bằng chứng đã chốt trên Solana.",
+  pending: "Đang chờ Solana Devnet xác nhận biên nhận.",
+  verified: "Biên nhận khớp với bằng chứng đã chốt trên Solana Devnet.",
   funds:
-    "Ví phí của N-Pay đang chờ nạp SOL. Biên nhận chưa được ghi lên Solana.",
+    "Ví N-Pay đang chờ SOL thử nghiệm để ghi biên nhận lên Devnet.",
   unconfigured: "N-Pay chưa cấu hình ví ký biên nhận.",
   limited: "Đang chờ hạn mức phí của N-Pay. Hệ thống sẽ thử lại.",
   unavailable: "Chưa tra cứu được bằng chứng trên Solana. Hãy thử lại sau.",

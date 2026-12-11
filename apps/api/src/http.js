@@ -1,5 +1,5 @@
 import express from "express";
-import { receiptChain, MAINNET } from "./receipt-chain.js";
+import { receiptChain, DEVNET } from "./receipt-chain.js";
 import {
   processPostedProof,
   cronAuthorized,
@@ -61,7 +61,8 @@ export function createApp(
   app.get("/api/receipt-issuer", async (req, res) => {
     res.set("Cache-Control", "no-store").json({
       address: await chain.identity(),
-      mainnet: chain.genesis === MAINNET,
+      cluster: chain.genesis === DEVNET ? "devnet" : "local",
+      mainnet: false,
     });
   });
   app.get("/api/internal/receipt-proofs", async (req, res) => {
