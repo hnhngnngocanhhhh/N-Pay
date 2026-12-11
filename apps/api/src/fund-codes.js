@@ -26,7 +26,8 @@ export async function findFundByCode(db, user, body, joining = false) {
   const row = (
     await db.query(
       `select g.id, g.state->>'name' name, g.state->>'currency' currency,
-       g.state ? 'trip' as is_trip, g.state->'members'->(g.state->>'owner')->>'status' as owner_status,
+       g.state ? 'trip' as is_trip, g.state->'trip'->>'closed' as trip_closed,
+       g.state->'members'->(g.state->>'owner')->>'status' as owner_status,
        g.state->'members'->$2::text as me
      from npay.fund_codes c join npay.groups g on g.id=c.group_id
      where c.code=$1 and c.revoked_at is null`,
@@ -38,6 +39,8 @@ export async function findFundByCode(db, user, body, joining = false) {
     invalid,
     404,
   );
+  const joined = Boolean(row.me && row.me.status !== "left");
+  check(!row.trip_closed || joined, "Chuyến đi đã kết thúc.");
   if (row.me?.status === "left")
     check(
       !row.me.restrictedUntil ||
@@ -49,6 +52,6 @@ export async function findFundByCode(db, user, body, joining = false) {
     name: row.name,
     ...(row.is_trip ? { mode: "trip" } : {}),
     currency: row.currency,
-    joined: Boolean(row.me && row.me.status !== "left"),
+    joined,
   };
 }

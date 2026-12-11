@@ -48,6 +48,20 @@ export function Bill({ bill }) {
   const missing = bill.items.filter(
     (i) => totalClaimed(bill, i.id) < (i.units || 1),
   );
+  function submitChoice(event) {
+    event.preventDefault();
+    if (!editing || task.busy) return;
+    task.run(() =>
+      cmd("trip.choose", {
+        bill: bill.id,
+        revision: bill.revision || 1,
+        items: choice,
+        counts: Object.fromEntries(
+          Object.entries(counts).filter(([id]) => choice.includes(id)),
+        ),
+      }),
+    );
+  }
   return (
     <>
       <Heading
@@ -69,7 +83,7 @@ export function Bill({ bill }) {
       <div className="trip-columns">
         <Panel title={tr("Món trên hóa đơn")}>
           <p>{tr(billState[bill.status])}</p>
-          {bill.updated && (
+          {bill.updated && bill.status === "choosing" && (
             <Notice>
               {tr(
                 "Hóa đơn đã được cập nhật. Hãy kiểm tra lại trước khi chọn món.",
@@ -83,91 +97,78 @@ export function Bill({ bill }) {
               )}
             </p>
           )}
-          {bill.items.map((i) => (
-            <div className="trip-line" key={i.id}>
-              <label>
-                {editing && !i.units && (
-                  <input
-                    type="checkbox"
-                    checked={choice.includes(i.id)}
-                    onChange={(e) =>
-                      setChoice(
-                        e.target.checked
-                          ? [...choice, i.id]
-                          : choice.filter((x) => x !== i.id),
+          <form onSubmit={submitChoice}>
+            {bill.items.map((i) => (
+              <div className="trip-line" key={i.id}>
+                <label>
+                  {editing && !i.units && (
+                    <input
+                      type="checkbox"
+                      checked={choice.includes(i.id)}
+                      onChange={(e) =>
+                        setChoice(
+                          e.target.checked
+                            ? [...choice, i.id]
+                            : choice.filter((x) => x !== i.id),
+                        )
+                      }
+                    />
+                  )}
+                  {i.name}
+                  {i.units && bill.status !== "cancelled" && (
+                    <small>
+                      {tr("Đã chọn")} {totalClaimed(bill, i.id)}/{i.units}{" "}
+                      {tr("suất")}
+                    </small>
+                  )}
+                  <small>
+                    {bill.people
+                      .filter((id) => bill.choices[id]?.includes(i.id))
+                      .map(
+                        (id) =>
+                          g.members[id].name +
+                          (i.units ? " × " + claimedUnits(bill, id, i.id) : ""),
                       )
-                    }
+                      .join(", ") ||
+                      (bill.status !== "cancelled" && tr("Chưa có người chọn"))}
+                  </small>
+                </label>
+                {editing && i.units && (
+                  <input
+                    className="claim-units"
+                    aria-label={tr("Suất của tôi") + " · " + i.name}
+                    type="number"
+                    min="0"
+                    max={i.units - totalClaimed(bill, i.id, uid)}
+                    value={counts[i.id] ?? (choice.includes(i.id) ? 1 : 0)}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      setCounts({ ...counts, [i.id]: n });
+                      setChoice((prev) => [
+                        ...prev.filter((id) => id !== i.id),
+                        ...(n > 0 ? [i.id] : []),
+                      ]);
+                    }}
                   />
                 )}
-                {i.name}
-                {i.units && (
-                  <small>
-                    {tr("Đã chọn")} {totalClaimed(bill, i.id)}/{i.units}{" "}
-                    {tr("suất")}
-                  </small>
+                <strong>{funds(i.amount)}</strong>
+              </div>
+            ))}
+            {!!bill.adjustment && (
+              <Details
+                rows={[[tr("Điều chỉnh chung"), funds(bill.adjustment)]]}
+              />
+            )}
+            {editing && (
+              <Button type="submit" disabled={task.busy}>
+                {tr(
+                  Object.hasOwn(bill.choices, uid)
+                    ? "Cập nhật món của tôi"
+                    : "Xác nhận món của tôi",
                 )}
-                <small>
-                  {bill.people
-                    .filter((id) => bill.choices[id]?.includes(i.id))
-                    .map(
-                      (id) =>
-                        g.members[id].name +
-                        (i.units ? " × " + claimedUnits(bill, id, i.id) : ""),
-                    )
-                    .join(", ") || tr("Chưa có người chọn")}
-                </small>
-              </label>
-              {editing && i.units && (
-                <input
-                  className="claim-units"
-                  aria-label={tr("Suất của tôi") + " · " + i.name}
-                  type="number"
-                  min="0"
-                  max={i.units - totalClaimed(bill, i.id, uid)}
-                  value={choice.includes(i.id) ? (counts[i.id] ?? 1) : 0}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    setCounts({ ...counts, [i.id]: n });
-                    setChoice((prev) => [
-                      ...prev.filter((id) => id !== i.id),
-                      ...(n > 0 ? [i.id] : []),
-                    ]);
-                  }}
-                />
-              )}
-              <strong>{funds(i.amount)}</strong>
-            </div>
-          ))}
-          {!!bill.adjustment && (
-            <Details
-              rows={[[tr("Điều chỉnh chung"), funds(bill.adjustment)]]}
-            />
-          )}
-          {editing && (
-            <Button
-              disabled={task.busy}
-              onClick={() =>
-                task.run(() =>
-                  cmd("trip.choose", {
-                    bill: bill.id,
-                    revision: bill.revision || 1,
-                    items: choice,
-                    counts: Object.fromEntries(
-                      Object.entries(counts).filter(([id]) =>
-                        choice.includes(id),
-                      ),
-                    ),
-                  }),
-                )
-              }
-            >
-              {tr(
-                Object.hasOwn(bill.choices, uid)
-                  ? "Cập nhật món của tôi"
-                  : "Xác nhận món của tôi",
-              )}
-            </Button>
-          )}
+              </Button>
+            )}
+          </form>
           {bill.status === "choosing" &&
             bill.people.every((id) => Object.hasOwn(bill.choices, id)) &&
             missing.length > 0 && (
@@ -179,18 +180,24 @@ export function Bill({ bill }) {
           <Feedback task={task} />
         </Panel>
         <Panel title={tr("Phần của từng người")}>
-          <Details
-            rows={bill.people.map((id) => [
-              g.members[id].name,
-              bill.status === "posted"
-                ? funds(bill.shares[id] || 0)
-                : tr(
-                    Object.hasOwn(bill.choices, id)
-                      ? "Đã chọn"
-                      : "Chờ chọn món",
-                  ),
-            ])}
-          />
+          {bill.status === "cancelled" ? (
+            <p>
+              {tr("Hóa đơn đã hủy. Không ai phải trả tiền cho hóa đơn này.")}
+            </p>
+          ) : (
+            <Details
+              rows={bill.people.map((id) => [
+                g.members[id].name,
+                bill.status === "posted"
+                  ? funds(bill.shares[id] || 0)
+                  : tr(
+                      Object.hasOwn(bill.choices, id)
+                        ? "Đã chọn"
+                        : "Chờ chọn món",
+                    ),
+              ])}
+            />
+          )}
           {bill.status === "posted" && (
             <Button to={base + "/debts"}>{tr("Xem công nợ")}</Button>
           )}

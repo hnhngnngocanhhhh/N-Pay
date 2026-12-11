@@ -46,19 +46,7 @@ body:has(.landing) {
 .footerLinks a {
   color: var(--muted);
 }
-.inlineAction {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-.inlineAction:enabled:hover {
-  text-decoration: underline;
-}
-.hero,
-.section {
+.hero {
   display: grid;
   align-items: center;
   gap: clamp(36px, 6vw, 88px);
@@ -81,7 +69,6 @@ body:has(.landing) {
   font-size: 17px;
 }
 .lead,
-.intro p,
 .steps p {
   color: var(--muted);
 }
@@ -145,17 +132,6 @@ body:has(.landing) {
   color: #983b31;
   font-size: 13px;
 }
-.exampleDetails dl > div,
-.exampleDetails p {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
-.exampleDetails dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
 .workflow {
   padding-block: 30px;
   border-block: 1px solid var(--line);
@@ -175,8 +151,7 @@ body:has(.landing) {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.steps h3,
-.followUp {
+.steps h3 {
   font-size: 16px;
 }
 .steps p {
@@ -184,213 +159,11 @@ body:has(.landing) {
   max-width: 40ch;
   font-size: 14px;
 }
-.section {
-  grid-template-columns: minmax(0, 0.76fr) minmax(0, 1.24fr);
-  padding-block: clamp(38px, 4.5vw, 64px);
-  border-bottom: 1px solid var(--line);
-}
-.intro {
-  align-self: start;
-  padding-top: 5px;
-}
-.intro h2,
-.workflow h2,
-.cta h2 {
+.workflow h2 {
   text-wrap: balance;
   font-size: clamp(22px, 2vw, 28px);
   line-height: 1.3;
   letter-spacing: -0.035em;
-}
-.intro p {
-  margin-top: 10px;
-  max-width: 38ch;
-  font-size: 15px;
-}
-.intro button {
-  margin-top: 18px;
-}
-.followUp {
-  margin-top: 22px;
-}
-.followUp + p,
-.rules p {
-  margin-top: 5px;
-}
-.rules {
-  margin-top: 22px;
-  border-top: 1px solid var(--line);
-}
-.rules details {
-  padding-block: 11px;
-  border-bottom: 1px solid var(--line);
-}
-.rules summary {
-  cursor: pointer;
-  font-size: 14px;
-}
-.rules p {
-  font-size: 14px;
-}
-.preview {
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-}
-.preview-head,
-.calc-head,
-.calc-result,
-.calc-foot,
-.dialogHead,
-.cta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.preview-head,
-.dialogHead {
-  border-bottom: 1px solid var(--line);
-  padding: 13px 18px;
-}
-.tag,
-.calc-result,
-.out {
-  color: var(--muted);
-}
-.tag {
-  font-size: 12px;
-}
-.preview-body {
-  padding: 14px 18px;
-}
-.money-input {
-  display: flex;
-  align-items: center;
-  width: 148px;
-  padding-right: 10px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  gap: 5px;
-  color: var(--muted);
-}
-.money-input:focus-within {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-}
-.money-input input {
-  min-width: 0;
-  min-height: 36px;
-  padding: 6px 0 6px 8px;
-  border: 0;
-  outline: none;
-  text-align: right;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.calc-result {
-  margin-top: 14px;
-  font-size: 13px;
-  flex-wrap: wrap;
-}
-.calc-result > div {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.calc-result strong {
-  color: var(--ink);
-  font-size: 17px;
-  font-variant-numeric: tabular-nums;
-}
-.tableWrap {
-  overflow-x: auto;
-}
-.ledger {
-  display: table;
-  width: 100%;
-  font-size: 13px;
-}
-.ledger thead {
-  display: table-header-group;
-}
-.ledger tbody {
-  display: table-row-group;
-}
-.ledger tr {
-  display: table-row;
-  padding: 0;
-  border: 0;
-}
-.ledger td,
-.ledger th {
-  display: table-cell;
-  padding: 9px 12px;
-  font-size: inherit;
-  white-space: nowrap;
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-.ledger th {
-  background: var(--soft);
-  font-size: 12px;
-  color: var(--muted);
-  border-top: 1px solid var(--line);
-}
-.ledger td::before {
-  content: none;
-}
-.ledger tr:last-child td {
-  border-bottom: 0;
-}
-.ledger :is(td, th):first-child {
-  padding-left: 18px;
-}
-.ledger .num {
-  text-align: right;
-}
-.ledger label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-}
-.ledger input {
-  accent-color: var(--brand);
-}
-.warn {
-  color: #894519;
-}
-.calc-foot {
-  border-top: 1px solid var(--line);
-  padding: 11px 18px;
-  flex-wrap: wrap;
-  font-size: 13px;
-}
-.inlineAction {
-  color: var(--brand);
-}
-.appshot {
-  display: block;
-  padding: 0;
-  background: var(--soft);
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  overflow: hidden;
-}
-.appshot:hover {
-  border-color: var(--control-line);
-}
-.appshot img,
-.groupImage {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.cta {
-  padding-block: 32px;
-}
-.cta h2 {
-  font-size: 22px;
 }
 .footer {
   border-top: 1px solid var(--line);
@@ -403,39 +176,6 @@ body:has(.landing) {
 }
 .footerLinks {
   font-size: 13px;
-}
-.dialog {
-  width: min(440px, calc(100% - 32px));
-  max-height: 88vh;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--ink);
-}
-.dialog.wide {
-  width: min(1040px, calc(100% - 32px));
-}
-.dialog::backdrop {
-  background: rgb(23 38 30 / 40%);
-}
-.dialogHead {
-  position: sticky;
-  top: 0;
-  background: white;
-}
-.dialogHead h2 {
-  font-size: 18px;
-}
-.exampleDetails {
-  padding: 16px 18px;
-}
-.exampleDetails dl {
-  margin-block: 12px;
-  padding-block: 8px;
-  border-block: 1px solid var(--line);
-}
-.exampleDetails dl > div {
-  padding-block: 3px;
 }
 @media (max-width: 760px) {
   .joinFund {
@@ -455,8 +195,7 @@ body:has(.landing) {
   .account {
     gap: 16px;
   }
-  .hero,
-  .section {
+  .hero {
     grid-template-columns: minmax(0, 1fr);
     gap: 23px;
     padding-block: 32px;
@@ -487,35 +226,6 @@ body:has(.landing) {
     margin-top: 2px;
     max-width: none;
   }
-  .intro {
-    padding: 0;
-  }
-  .intro p {
-    max-width: none;
-  }
-  .preview-head,
-  .preview-body,
-  .calc-foot {
-    padding-inline: 12px;
-  }
-  .ledger td,
-  .ledger th {
-    padding: 9px 5px;
-    font-size: 12px;
-  }
-  .ledger :is(td, th):first-child {
-    padding-left: 10px;
-  }
-  .ledger label {
-    gap: 4px;
-  }
-  .cta {
-    flex-wrap: wrap;
-    padding-block: 25px;
-  }
-  .cta h2 {
-    font-size: 20px;
-  }
 }
 @media (max-width: 390px) {
   .nav {
@@ -530,16 +240,5 @@ body:has(.landing) {
   }
   .joinControls {
     flex-direction: column;
-  }
-  .ledger td,
-  .ledger th {
-    white-space: normal;
-  }
-  .ledger .num {
-    white-space: nowrap;
-  }
-  .calc-foot {
-    align-items: start;
-    gap: 6px 12px;
   }
 }

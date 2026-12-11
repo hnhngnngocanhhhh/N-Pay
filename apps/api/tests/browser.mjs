@@ -192,7 +192,9 @@ async function checkScreens(width, height) {
     await page.getByLabel("Mã chuyến đi", { exact: true }).waitFor();
     await visit(6, "/profile", "Tài khoản của tôi");
     const groupName = "Hội bạn thân";
-    await page.goto(origin + "/legacy-new");
+    await page.goto(origin + "/");
+    await page.getByRole("link", { name: /Sổ quỹ nhóm và lời mời/ }).click();
+    await page.getByRole("link", { name: "Tạo quỹ", exact: true }).click();
     await page.getByLabel("Tên quỹ").fill(groupName);
     await page.getByLabel("Ngân hàng giữ quỹ").fill("Vietcombank (970436)");
     await page.getByLabel("Số tài khoản nhận tiền").fill("012345");

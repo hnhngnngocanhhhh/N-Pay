@@ -273,6 +273,21 @@ export async function command(
     m = member(g, user.id),
     before = structuredClone(g);
   let result;
+  if (kind === "group.rotate-code") {
+    check(
+      g.owner === user.id && m.status === "active",
+      "Chỉ điều phối viên được đổi mã quỹ.",
+      403,
+    );
+    check(!g.trip?.closed, "Chuyến đi đã kết thúc.");
+    const revoked = await db.query(
+      "update npay.fund_codes set revoked_at=now() where group_id=$1 and code=$2 and revoked_at is null",
+      [gid, p.code],
+    );
+    check(revoked.rowCount, "Mã quỹ đã thay đổi. Mở lại trang quản lý.");
+    await db.query("select npay.issue_fund_code($1)", [gid]);
+    return record(db, g, before, user.id, kind, { group: gid });
+  }
   if (g.trip) {
     if (
       kind === "trip.payment" &&
@@ -338,19 +353,6 @@ export async function command(
       }
     }
     result = await createOrder(db, g, user.id, kind, p);
-  } else if (kind === "group.rotate-code") {
-    check(
-      g.owner === user.id && m.status === "active",
-      "Chỉ điều phối viên được đổi mã quỹ.",
-      403,
-    );
-    const revoked = await db.query(
-      "update npay.fund_codes set revoked_at=now() where group_id=$1 and code=$2 and revoked_at is null",
-      [gid, p.code],
-    );
-    check(revoked.rowCount, "Mã quỹ đã thay đổi. Mở lại trang quản lý.");
-    await db.query("select npay.issue_fund_code($1)", [gid]);
-    result = { group: gid };
   } else if (kind === "invite.create") {
     check(
       user.id === g.owner && m.status === "active",

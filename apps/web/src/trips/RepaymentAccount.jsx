@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BankOptions, transferBankName, TransferQR } from "../bank";
 import { Field, Form, Button, useApp, useTask } from "../ui";
 import { tr } from "../locale";
+import { funds } from "../client";
 
 export function RepaymentAccount() {
   const { g, uid, cmd } = useApp(),
@@ -136,13 +137,20 @@ export function RepaymentQR({ debt, amount }) {
         {recipient.holder}
       </p>
       {Number.isSafeInteger(amount) && amount > 0 && amount <= debt.amount && (
-        <TransferQR
-          recipient={{ bank: recipient.bin, account: recipient.account }}
-          amount={amount}
-          memo={memo}
-          alt={tr("VietQR hoàn tiền cho thành viên")}
-          downloadable
-        />
+        <>
+          <p>
+            {tr("Số tiền")} · {funds(amount)}
+            <br />
+            {tr("Nội dung chuyển khoản")} · <code>{memo}</code>
+          </p>
+          <TransferQR
+            recipient={{ bank: recipient.bin, account: recipient.account }}
+            amount={amount}
+            memo={memo}
+            alt={tr("VietQR hoàn tiền cho thành viên")}
+            downloadable
+          />
+        </>
       )}
     </div>
   );

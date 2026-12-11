@@ -30,7 +30,7 @@ test("Authentication destinations stay on this website and preserve shared trip 
 test("Bill edits preserve identity and photos, revoke claims, reject stale writes and keep an audit trail", async (t) => {
   const { pool, close } = await cluster();
   t.after(close);
-  const users = Array.from({ length: 3 }, (_, i) => ({
+  const users = Array.from({ length: 4 }, (_, i) => ({
     id: randomUUID(),
     email: `edit${i}@example.invalid`,
     name: `Member ${i}`,
@@ -200,4 +200,13 @@ test("Bill edits preserve identity and photos, revoke claims, reject stale write
   );
   await cmd(0, "close", {});
   await assert.rejects(cmd(0, "bill", payload), /409/);
+  await assert.rejects(
+    request(3, "/fund-codes/preview", { code: original.fundCode }),
+    /Chuyến đi đã kết thúc/,
+  );
+  assert.equal(
+    (await request(1, "/fund-codes/preview", { code: original.fundCode }))
+      .joined,
+    true,
+  );
 });

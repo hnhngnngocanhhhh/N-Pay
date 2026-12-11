@@ -33,7 +33,8 @@ export function BankNames() {
 
 function transferCode(recipient, amount, bankMemo) {
   if (!bankMemo || !/^\d{6,19}$/.test(recipient?.account)) return null;
-  const name = recipient.bank.trim().toLowerCase();
+  const name = recipient.bank?.trim().toLowerCase();
+  if (!name) return null;
   const matches = banks.filter((bank) =>
     [bankLabel(bank), bank.bin, bank.code, bank.name, bank.shortName].some(
       (s) => s.toLowerCase() === name,
@@ -70,34 +71,58 @@ export function TransferQR({
     Number.isSafeInteger(amount) && amount > 0
       ? transferCode(recipient, amount, memo)
       : null;
-  const [image, setImage] = useState(null);
+  const [result, setResult] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
-    setImage(null);
     if (content)
       import("qrcode")
         .then(({ default: qr }) =>
           qr.toDataURL(content, { width: 216, margin: 4 }),
         )
         .then((url) => {
-          if (current) setImage({ content, url });
+          if (current) setResult({ content, attempt, url });
         })
-        .catch(() => {});
+        .catch(() => {
+          if (current) setResult({ content, attempt, url: null });
+        });
     return () => {
       current = false;
     };
-  }, [content]);
-  if (!image || image.content !== content) return null;
+  }, [content, attempt]);
+  if (!content)
+    return (
+      <p role="status">
+        {tr(
+          "Thông tin chuyển khoản chưa đủ để tạo VietQR. Hãy kiểm tra lại với người nhận.",
+        )}
+      </p>
+    );
+  if (result?.content !== content || result.attempt !== attempt)
+    return <p role="status">{tr("Đang tạo VietQR…")}</p>;
+  if (!result.url)
+    return (
+      <div>
+        <p role="status">
+          {tr(
+            "Tạo ảnh VietQR thất bại. Bạn vẫn có thể nhập thông tin chuyển khoản bằng tay.",
+          )}
+        </p>
+        <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+          {tr("Tạo lại VietQR")}
+        </button>
+      </div>
+    );
   return (
     <figure className="deposit-qr">
-      <img src={image.url} width="216" height="216" alt={alt} />
+      <img src={result.url} width="216" height="216" alt={alt} />
       <figcaption>
         {tr(
           "Quét bằng ứng dụng ngân hàng. Kiểm tra tên người nhận và số tiền trước khi chuyển.",
         )}
       </figcaption>
       {downloadable && (
-        <a href={image.url} download="N-Pay-VietQR.png">
+        <a href={result.url} download="N-Pay-VietQR.png">
           {tr("Tải ảnh QR")}
         </a>
       )}

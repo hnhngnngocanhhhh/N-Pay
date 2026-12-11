@@ -27,7 +27,16 @@ export async function checkTripBrowser({
   await page.getByRole("heading", { name: "Đà Lạt", exact: true }).waitFor();
   const group = page.url().split("/").pop(),
     path = "/groups/" + group;
+  const originalCode = (await req(0, path)).fundCode;
+  await page.getByRole("button", { name: "Đổi mã chuyến đi" }).click();
+  await page.getByRole("button", { name: "Xác nhận đổi mã" }).click();
+  await page.getByText("Đã cấp mã chuyến đi mới.", { exact: true }).waitFor();
   const code = (await req(0, path)).fundCode;
+  assert.notEqual(code, originalCode);
+  await assert.rejects(
+    req(1, "/fund-codes/join", { code: originalCode, group }),
+    /không còn hiệu lực/,
+  );
   await page.getByText("Chưa đặt ngân sách cá nhân", { exact: true }).waitFor();
   assert.deepEqual((await req(0, path)).trip.budgets, {});
   await page.getByRole("button", { name: "Đặt ngân sách cá nhân" }).click();
@@ -73,6 +82,10 @@ export async function checkTripBrowser({
     '<main style="background:white;color:black;font:30px Arial;padding:35px;line-height:1.8">CAFE MOC<br>1. Tra dao<br>20.000 x3 60.000<br>Banh mi 20.000<br>Tong cong 80.000<br>Khach da tra 80.000</main>',
   );
   const photo = await fixture.locator("main").screenshot();
+  await fixture.locator("main").evaluate((main) => {
+    main.style.color = "white";
+  });
+  const blankPhoto = await fixture.locator("main").screenshot();
   await fixture.close();
   const receiptTitle = page.getByLabel("Tên quán hoặc hóa đơn");
   await receiptTitle.fill("Cà phê Mộc");
@@ -94,6 +107,41 @@ export async function checkTripBrowser({
     "3",
   );
   assert.equal(await page.getByLabel(/^Tên món \d+$/).count(), 2);
+  const imagePreview = page.getByAltText("Ảnh hóa đơn", { exact: true });
+  const originalImage = await imagePreview.getAttribute("src");
+  const unreadableFile = {
+    name: "blank.png",
+    mimeType: "image/png",
+    buffer: blankPhoto,
+  };
+  const upload = page.getByLabel("Chọn ảnh có sẵn");
+  await upload.setInputFiles(unreadableFile);
+  const keep = page.getByRole("button", { name: "Giữ hóa đơn đang nhập" });
+  await keep.waitFor({ timeout: 65000 });
+  assert.equal(
+    await page.getByRole("button", { name: "Gửi để chọn món" }).isDisabled(),
+    true,
+  );
+  assert.equal(await imagePreview.getAttribute("src"), originalImage);
+  assert.equal(await item.inputValue(), "60000");
+  await keep.click();
+  await upload.setInputFiles(unreadableFile);
+  await page
+    .getByRole("button", { name: "Dùng ảnh mới và nhập lại các món" })
+    .click();
+  assert.notEqual(await imagePreview.getAttribute("src"), originalImage);
+  assert.equal(await item.inputValue(), "");
+  assert.equal(await receiptTitle.inputValue(), "Cà phê Mộc");
+  await upload.setInputFiles({
+    name: "hoa-don.png",
+    mimeType: "image/png",
+    buffer: photo,
+  });
+  await page.waitForFunction(
+    () => document.querySelector('input[value="60000"]'),
+    {},
+    { timeout: 65000 },
+  );
   assert.equal(
     await page.getByLabel("Tổng trên hóa đơn (₫)").inputValue(),
     "80000",
@@ -111,6 +159,17 @@ export async function checkTripBrowser({
   );
   await page.getByRole("button", { name: "Xem ảnh gốc" }).click();
   await page.getByAltText("Ảnh hóa đơn", { exact: true }).waitFor();
+  const portions = page.getByRole("spinbutton", { name: /Suất của tôi/ });
+  await portions.fill("1.5");
+  await page.getByRole("button", { name: "Xác nhận món của tôi" }).click();
+  assert.equal(
+    await portions.evaluate((input) => input.validity.stepMismatch),
+    true,
+  );
+  assert.equal(
+    Object.keys((await req(0, path)).trip.bills[0].choices).length,
+    0,
+  );
   await page.getByRole("spinbutton", { name: /Suất của tôi/ }).fill("1");
   await page.locator('main input[type="checkbox"]').check();
   await page.getByRole("button", { name: "Xác nhận món của tôi" }).click();
@@ -224,13 +283,29 @@ export async function checkTripBrowser({
     await member
       .getByText("Chuyển khoản hoặc ghi tiền đã trả", { exact: true })
       .click();
-    await member.getByLabel("Số tiền đã trả (₫)").fill("10000");
     const qr = member.getByAltText("VietQR hoàn tiền cho thành viên");
+    await qr.waitFor();
+    await member.getByLabel("Hình thức đã trả").selectOption("cash");
+    assert.equal(await qr.count(), 0);
+    await member.getByLabel("Hình thức đã trả").selectOption("transfer");
+    await qr.waitFor();
+    await member.evaluate(() => {
+      const original = HTMLCanvasElement.prototype.toDataURL;
+      HTMLCanvasElement.prototype.toDataURL = function () {
+        HTMLCanvasElement.prototype.toDataURL = original;
+        throw new Error("Simulated image encoding failure");
+      };
+    });
+    await member.getByLabel("Số tiền đã trả (₫)").fill("10000");
+    await member.getByText(/Tạo ảnh VietQR thất bại/).waitFor();
+    const memo = await member.locator(".trip-transfer code").innerText();
+    await member.getByRole("button", { name: "Tạo lại VietQR" }).click();
     const decoded = await readQR(qr);
     assert.ok(
       decoded?.data.includes("970436") &&
         decoded.data.includes("0012345678") &&
-        decoded.data.includes("540510000"),
+        decoded.data.includes("540510000") &&
+        decoded.data.includes(memo),
     );
     assert.equal((await req(1, path)).ledger.debts[0].amount, 40000);
     await member.getByRole("button", { name: "Báo đã trả" }).click();
@@ -266,6 +341,7 @@ export async function checkTripBrowser({
     const confirmed = (await req(0, path)).trip.payments.find(
       (p) => p.status === "confirmed",
     );
+    assert.equal(confirmed.channel, "transfer");
     const billLink = page.getByRole("link", {
       name: "Cà phê Mộc đã sửa",
       exact: true,
@@ -406,6 +482,23 @@ export async function checkTripBrowser({
     }
     await member.getByText(/Đã nhận đủ theo mã/).waitFor({ timeout: 16000 });
     await member.getByText(/SePay #8192/).waitFor();
+    const { bill: cancelled } = await req(1, cmds + "bill", {
+      title: "Hóa đơn hủy",
+      total: 5000,
+      payer: users[1].id,
+      people: [users[0].id, users[1].id],
+      items: [{ name: "Nước", amount: 5000 }],
+    });
+    await member.goto(origin + "/g/" + group + "/bills/" + cancelled);
+    await member.getByText("Hủy hóa đơn", { exact: true }).click();
+    await member.getByRole("button", { name: "Xác nhận hủy" }).click();
+    await member
+      .getByText("Hóa đơn đã hủy. Không ai phải trả tiền cho hóa đơn này.")
+      .waitFor();
+    assert.equal(
+      await member.getByText("Chờ chọn món", { exact: true }).count(),
+      0,
+    );
   } finally {
     await member.close();
   }

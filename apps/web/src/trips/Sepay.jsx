@@ -95,6 +95,8 @@ export function SepayDetails({ payment: p }) {
               <p>
                 {transferBankName(p.transferTo.bin)} · {p.transferTo.account}
                 <br />
+                {tr("Số tiền")} · {funds(qrAmount)}
+                <br />
                 {tr("Nội dung chuyển khoản")} · <strong>{p.code}</strong>
               </p>
               <TransferQR

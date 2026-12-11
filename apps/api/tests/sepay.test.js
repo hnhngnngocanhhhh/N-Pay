@@ -62,10 +62,23 @@ test("SePay authenticates bank credits, matches each repayment and books instalm
     const { payment } = await cmd(binh, "sepay-request", { to: an.id, amount });
     return (await view(binh)).trip.payments.find((p) => p.id === payment);
   };
+  const cash = await cmd(binh, "payment", {
+    to: an.id,
+    amount: 50000,
+    channel: "cash",
+  });
+  assert.equal(
+    (await view()).trip.payments.find((p) => p.id === cash.payment).channel,
+    "cash",
+  );
+  await cmd(an, "reject", { payment: cash.payment });
   const first = await make(50000),
     code = first.code;
   assert.match(code, /^NPAY[0-9A-F]{16}$/);
-  assert.equal((await view(chi)).trip.payments[0].code, undefined);
+  assert.equal(
+    (await view(chi)).trip.payments.find((p) => p.id === first.id).code,
+    undefined,
+  );
   assert.equal(JSON.stringify(await view(binh)).includes(c.secret), false);
   await assert.rejects(make(20000));
   await assert.rejects(

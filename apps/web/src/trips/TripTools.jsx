@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { displayCode } from "../fund-code";
+import { displayCode, RotateCode } from "../fund-code";
 import { tr } from "../locale";
 import { Button, Field, Form, Notice, useApp, useTask } from "../ui";
 
 export function TripTools() {
   const { g, uid, cmd } = useApp();
   const task = useTask();
-  const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(null);
   const [editing, setEditing] = useState(false);
   const [original, setOriginal] = useState(g.name);
   const [note, setNote] = useState("");
   const link = new URL("/join?code=" + g.fundCode, window.location.origin).href;
+  const copied = copiedLink === link;
   return (
     <div className="trip-tools">
       {g.fundCode && !g.trip.closed && (
@@ -36,9 +37,10 @@ export function TripTools() {
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(link);
-                setCopied(true);
+                setCopiedLink(link);
                 setNote("");
               } catch {
+                setCopiedLink(null);
                 setNote(tr("Chọn liên kết bên trên để sao chép."));
               }
             }}
@@ -50,6 +52,7 @@ export function TripTools() {
               {tr("Liên kết đã sẵn sàng để gửi cho bạn bè.")}
             </p>
           )}
+          {g.owner === uid && <RotateCode />}
         </>
       )}
       {g.owner === uid &&

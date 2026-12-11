@@ -134,10 +134,8 @@ export function JoinFund({ initialCode = "", trip = false }) {
 }
 
 export function ManageFundCode() {
-  const { g, cmd } = useApp();
-  const task = useTask();
-  const [confirmCode, setConfirmCode] = useState(null),
-    [message, setMessage] = useState("");
+  const { g } = useApp();
+  const [message, setMessage] = useState("");
   const code = g.fundCode;
   if (!code) return null;
   return (
@@ -162,6 +160,19 @@ export function ManageFundCode() {
         </Button>
       </div>
       {message && <p role="status">{message}</p>}
+      <RotateCode />
+    </Panel>
+  );
+}
+
+export function RotateCode() {
+  const { g, cmd } = useApp();
+  const code = g.fundCode;
+  const task = useTask();
+  const [confirmCode, setConfirmCode] = useState(null);
+  const [issued, setIssued] = useState(false);
+  return (
+    <>
       {confirmCode === code ? (
         <>
           <p>
@@ -181,7 +192,7 @@ export function ManageFundCode() {
                 task.run(async () => {
                   await cmd("group.rotate-code", { code });
                   setConfirmCode(null);
-                  setMessage(tr("Đã cấp mã quỹ mới."));
+                  setIssued(true);
                 })
               }
             >
@@ -194,13 +205,18 @@ export function ManageFundCode() {
           className="text-button"
           onClick={() => {
             setConfirmCode(code);
-            setMessage("");
+            setIssued(false);
           }}
         >
-          {tr("Đổi mã quỹ")}
+          {tr(g.trip ? "Đổi mã chuyến đi" : "Đổi mã quỹ")}
         </button>
       )}
+      {issued && (
+        <p role="status">
+          {tr(g.trip ? "Đã cấp mã chuyến đi mới." : "Đã cấp mã quỹ mới.")}
+        </p>
+      )}
       <Feedback task={task} />
-    </Panel>
+    </>
   );
 }

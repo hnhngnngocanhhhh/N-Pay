@@ -21,7 +21,7 @@ export function Invitation({ invite }) {
     const result = await api("/invites/" + (accept ? "accept" : "decline"), {
       invite: invite.id,
     });
-    await refresh();
+    refresh().catch(() => {});
     nav(accept ? "/g/" + result.group : "/", { replace: true });
   }
   return (

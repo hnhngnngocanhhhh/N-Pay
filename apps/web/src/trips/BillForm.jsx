@@ -32,6 +32,7 @@ export function BillForm({ bill }) {
     [progress, setProgress] = useState(null),
     [message, setMessage] = useState("");
   const scanLock = useRef(false);
+  const [replacement, setReplacement] = useState(null);
   const manualTitle = useRef(Boolean(bill?.title));
   const sum =
     items.reduce((s, i) => s + Number(i.amount || 0), 0) + Number(adjust);
@@ -41,19 +42,27 @@ export function BillForm({ bill }) {
       current.map((item, j) => (j === i ? { ...item, [key]: value } : item)),
     );
   }
-  async function scan(file) {
+  function applyScan(image, result) {
+    setPhoto(image);
+    setItems(result?.items.length ? result.items : [blank()]);
+    if (!manualTitle.current) setTitle(result?.title || "");
+    setAdjust(String(result?.adjustment ?? 0));
+    setTotal(result?.total == null ? "" : String(result.total));
+  }
+  async function scan(input) {
+    const file = input.files[0];
+    input.value = "";
     if (!file || scanLock.current) return;
     scanLock.current = true;
     setProgress(0);
     setMessage("");
+    setReplacement(null);
+    let image, result;
     try {
-      const image = await receiptPhoto(file);
-      setPhoto(image);
-      const result = await readReceipt(image, setProgress);
-      setItems(result.items.length ? result.items : [blank()]);
-      if (!manualTitle.current) setTitle(result.title);
-      setAdjust(String(result.adjustment));
-      setTotal(result.total === null ? "" : String(result.total));
+      image = await receiptPhoto(file);
+      result = await readReceipt(image, setProgress);
+      if (!result.items.length) throw Error("OCR chưa đọc được món nào.");
+      applyScan(image, result);
       setMessage(
         tr(
           result.total === null
@@ -62,6 +71,22 @@ export function BillForm({ bill }) {
         ),
       );
     } catch (e) {
+      const hasDraft =
+        bill ||
+        photo ||
+        total ||
+        Number(adjust) ||
+        items.some((i) => i.name || i.amount || i.units);
+      if (image && hasDraft) {
+        setReplacement({ image, result });
+        setMessage(
+          tr(
+            "Chưa đọc được món từ ảnh mới. Ảnh và các món đang nhập vẫn được giữ.",
+          ),
+        );
+        return;
+      }
+      if (image) applyScan(image, result);
       setMessage(
         tr("Bạn có thể nhập hoặc sửa các món bên dưới.") + " " + tr(e.message),
       );
@@ -71,6 +96,7 @@ export function BillForm({ bill }) {
     }
   }
   async function submit() {
+    if (scanLock.current || replacement) return;
     if (sum !== Number(total))
       throw Error(tr("Tổng các món và điều chỉnh phải khớp hóa đơn."));
     const result = await cmd(
@@ -157,14 +183,14 @@ export function BillForm({ bill }) {
                   type="file"
                   accept="image/*"
                   capture="environment"
-                  onChange={(e) => scan(e.target.files[0])}
+                  onChange={(e) => scan(e.target)}
                 />
               </Field>
               <Field label={tr("Chọn ảnh có sẵn")}>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => scan(e.target.files[0])}
+                  onChange={(e) => scan(e.target)}
                 />
               </Field>
               <p className="muted">
@@ -178,6 +204,33 @@ export function BillForm({ bill }) {
                 </p>
               )}
               {message && <Notice>{message}</Notice>}
+              {replacement && (
+                <div className="actions">
+                  <Button
+                    type="button"
+                    secondary
+                    onClick={() => {
+                      setReplacement(null);
+                      setMessage("");
+                    }}
+                  >
+                    {tr("Giữ hóa đơn đang nhập")}
+                  </Button>
+                  <Button
+                    type="button"
+                    secondary
+                    onClick={() => {
+                      applyScan(replacement.image, replacement.result);
+                      setReplacement(null);
+                      setMessage(
+                        tr("Bạn có thể nhập hoặc sửa các món bên dưới."),
+                      );
+                    }}
+                  >
+                    {tr("Dùng ảnh mới và nhập lại các món")}
+                  </Button>
+                </div>
+              )}
             </Panel>
             <Panel title={tr("Kiểm tra hóa đơn")}>
               <Field
@@ -326,7 +379,7 @@ export function BillForm({ bill }) {
                 </Notice>
               )}
               <Feedback task={task} />
-              <Button>
+              <Button disabled={Boolean(replacement)}>
                 {tr(bill ? "Lưu và yêu cầu chọn lại" : "Gửi để chọn món")}
               </Button>
             </Panel>

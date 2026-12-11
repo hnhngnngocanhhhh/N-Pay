@@ -135,11 +135,9 @@ export function TripHome() {
         </div>
         <JoinFund trip />
       </div>
-      {home.groups.some((g) => !g.is_trip) || home.invites.length > 0 ? (
-        <p>
-          <Link to="/funds">{tr("Mở sổ quỹ và lời mời trước đây")} →</Link>
-        </p>
-      ) : null}
+      <p>
+        <Link to="/funds">{tr("Sổ quỹ nhóm và lời mời")} →</Link>
+      </p>
     </>
   );
 }
@@ -181,6 +179,7 @@ function Pair({ d }) {
   const { g, uid, cmd } = useApp(),
     task = useTask();
   const [entered, setEntered] = useState(null);
+  const [channel, setChannel] = useState("");
   const value = entered ?? String(d.amount);
   const pending = g.trip.payments.find(
     (p) =>
@@ -224,7 +223,11 @@ function Pair({ d }) {
               task={task}
               cta={tr("Báo đã trả")}
               submit={(v) =>
-                cmd("trip.payment", { to: d.to, amount: Number(v.amount) })
+                cmd("trip.payment", {
+                  to: d.to,
+                  amount: Number(v.amount),
+                  channel: v.channel,
+                })
               }
             >
               <Field
@@ -243,7 +246,21 @@ function Pair({ d }) {
                   name="amount"
                 />
               </Field>
-              <RepaymentQR debt={d} amount={Number(value)} />
+              <Field label={tr("Hình thức đã trả")}>
+                <select
+                  required
+                  name="channel"
+                  value={channel}
+                  onChange={(e) => setChannel(e.target.value)}
+                >
+                  <option value="">{tr("Chọn hình thức")}</option>
+                  <option value="cash">{tr("Tiền mặt")}</option>
+                  <option value="transfer">{tr("Chuyển khoản")}</option>
+                </select>
+              </Field>
+              {channel !== "cash" && (
+                <RepaymentQR debt={d} amount={Number(value)} />
+              )}
             </Form>
           </details>
         ))}
@@ -331,6 +348,11 @@ export function TripDebts() {
                   </span>
                   <strong>{funds(p.amount)}</strong>
                 </div>
+                {p.channel && (
+                  <small>
+                    {tr(p.channel === "cash" ? "Tiền mặt" : "Chuyển khoản")}
+                  </small>
+                )}
                 {p.method?.startsWith("sepay") ? (
                   <SepayDetails payment={p} />
                 ) : (

@@ -36,7 +36,7 @@ export function Dashboard() {
         title={tr("Tổng quan cá nhân")}
         sub={tr("Xin chào, ") + user.name}
       >
-        <Button to="/new">{tr("Tạo chuyến đi")}</Button>
+        <Button to="/legacy-new">{tr("Tạo quỹ")}</Button>
       </Heading>
       <section className="balance-sheet" aria-label={tr("Số dư cá nhân")}>
         <div className="balance-lead">

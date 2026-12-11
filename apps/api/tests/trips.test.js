@@ -40,7 +40,12 @@ test("Item claims, exact dong, reciprocal advances and confirmed repayments", ()
   assert.deepEqual(ledger.spent, { [binh]: 140000, [an]: 20000 });
   assert.deepEqual(ledger.debts, [{ from: binh, to: an, amount: 120000 }]);
   assert.throws(() => command(binh, "payment", { to: an, amount: 120001 }));
+  assert.throws(
+    () => command(binh, "payment", { to: an, amount: 20000, channel: "other" }),
+    /Hình thức/,
+  );
   const { payment } = command(binh, "payment", { to: an, amount: 20000 });
+  assert.equal(g.trip.payments[0].channel, undefined);
   assert.equal(tripLedger(g.trip).debts[0].amount, 120000);
   assert.throws(() => command(binh, "received", { payment }));
   assert.throws(() => command(binh, "payment", { to: an, amount: 120000 }));

@@ -152,6 +152,11 @@ export function applyTripCommand(g, actor, kind, p, now) {
   }
   if (kind === "trip.payment") {
     check(
+      p.channel === undefined || ["cash", "transfer"].includes(p.channel),
+      "Hình thức trả tiền không hợp lệ.",
+      422,
+    );
+    check(
       uuid(p.to) && g.members[p.to]?.status === "active" && p.to !== actor,
       "Người nhận không hợp lệ.",
       422,
@@ -175,6 +180,7 @@ export function applyTripCommand(g, actor, kind, p, now) {
       id,
       from: actor,
       to: p.to,
+      ...(p.channel && { channel: p.channel }),
       amount: n,
       created: now,
       status: "pending",

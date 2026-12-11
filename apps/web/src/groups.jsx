@@ -40,7 +40,7 @@ export function CreateFund() {
           cta={tr("Tạo quỹ")}
           submit={async (d) => {
             const r = await api("/groups", { ...d, currency });
-            await refresh();
+            refresh().catch(() => {});
             nav("/g/" + r.group);
           }}
         >
