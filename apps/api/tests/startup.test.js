@@ -48,7 +48,7 @@ test("Full development command starts the real API and frontend and stops both",
         const response = await fetch(url, {
           signal: AbortSignal.timeout(1000),
         });
-        if (response.ok) return response;
+        if (response.ok) return await response.text();
       } catch {}
       await pause(100);
     }
@@ -58,8 +58,8 @@ test("Full development command starts the real API and frontend and stops both",
     ready(`http://127.0.0.1:${apiPort}/healthz`),
     ready(webOrigin + "/welcome"),
   ]);
-  assert.deepEqual(await api.json(), { status: "ok" });
-  assert.match(await web.text(), /id="root"/);
+  assert.deepEqual(JSON.parse(api), { status: "ok" });
+  assert.match(web, /id="root"/);
   const exits = running.children.map((child) => once(child, "exit"));
   running.stop();
   await Promise.all(exits);

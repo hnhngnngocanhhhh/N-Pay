@@ -99,6 +99,18 @@ test("Shared dishes, fees and discounts conserve the receipt total; incomplete b
 
 test("Receipt text retains line totals and distinguishes printed total from fees", () => {
   assert.deepEqual(
+    parseReceipt(
+      "Trà sen 25.000\nSub Total 25.000\nTổng cộng 25.000\nThanh toán bằng thẻ 20.000\nTiền mặt 5.000\nSố tài khoản 123456",
+    ),
+    {
+      title: "",
+      items: [{ name: "Trà sen", amount: 25000 }],
+      adjustment: 0,
+      total: 25000,
+    },
+  );
+  assert.equal(parseReceipt("Trà sen 25.000\nChuyển khoản 25.000").total, null);
+  assert.deepEqual(
     parseReceipt("Lẩu gà 2 150.000 300.000\nTổng cộng 300.000,00").items,
     [{ name: "Lẩu gà", amount: 300000, units: 2 }],
   );

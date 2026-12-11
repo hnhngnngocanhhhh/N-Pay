@@ -35,6 +35,8 @@ const Landing = lazy(() => import("./landing/Landing"));
 import { TripHome, NewTrip, TripOverview, TripDebts } from "./trips/Trips";
 import { BillForm } from "./trips/BillForm";
 import { Bill } from "./trips/Bill";
+import { TripSummary } from "./trips/TripSummary";
+import { MemberStatement } from "./trips/MemberStatement";
 import "./styles.css";
 globalThis.Buffer ||= Buffer;
 function useSnapshot(path) {
@@ -90,6 +92,12 @@ function Page({ path, g }) {
     if (g.trip) {
       if (!section) return <TripOverview />;
       if (section === "debts") return <TripDebts />;
+      if (section === "summary") {
+        if (!item) return <TripSummary />;
+        return Object.hasOwn(g.members, item)
+          ? <MemberStatement memberId={item} />
+          : <Navigate replace to={"/g/" + g.id + "/summary"} />;
+      }
       if (section === "bills" && item === "new" && !g.trip.closed)
         return <BillForm />;
       const bill =
@@ -187,6 +195,7 @@ function Workspace({ homeRead, gid, path, uid }) {
           ? [
               [tr("Hóa đơn"), base],
               [tr("Công nợ"), base + "/debts"],
+              [tr("Tổng kết"), base + "/summary"],
             ]
           : [[tr("Tham gia chuyến đi"), "/join"]]),
       ];

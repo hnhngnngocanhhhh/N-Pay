@@ -94,7 +94,8 @@ export function applyTripCommand(g, actor, kind, p, now) {
     403,
   );
   if (kind === "trip.budget") {
-    trip.budgets[actor] = amount(p.amount);
+    if (p.remove === true) delete trip.budgets[actor];
+    else trip.budgets[actor] = amount(p.amount);
     return {};
   }
   if (kind === "trip.rename") {
@@ -400,8 +401,20 @@ export async function saveBillPhoto(db, group, bill, photo) {
     "Ảnh hóa đơn phải là JPEG.",
     422,
   );
+  // The command holds the group row lock until the photo and bill commit together.
+  const activePhotos = group.trip.bills
+    .filter((entry) => entry.photo && entry.status !== "cancelled")
+    .map((entry) => entry.id);
+  const matches = await db.query(
+    "select bill_id from npay.trip_photos where group_id=$1 and bill_id=any($2::uuid[]) and image=$3",
+    [group.id, activePhotos, bytes],
+  );
+  check(
+    !matches.rowCount || matches.rows.some((row) => row.bill_id === bill),
+    "Ảnh này đã có trong một hóa đơn của chuyến đi. Hãy kiểm tra danh sách hóa đơn.",
+  );
   await db.query(
     "insert into npay.trip_photos(group_id,bill_id,image) values($1,$2,$3) on conflict(group_id,bill_id) do update set image=excluded.image",
-    [group, bill, bytes],
+    [group.id, bill, bytes],
   );
 }

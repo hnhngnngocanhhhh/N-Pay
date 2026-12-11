@@ -28,7 +28,7 @@ export function parseReceipt(text) {
     if (!Number.isSafeInteger(n) || n === 0 || Math.abs(n) > 2147483647)
       continue;
     if (
-      /tam tinh|subtotal|tong tien hang|tong so luong|khach dua|tien (mat|thua|tra lai)|change|cash|dia chi|mst|dien thoai|hotline|tel:|ngay |so hd|so bill|hoa don so|ma hd|tien khach/.test(
+      /tam tinh|sub\s*total|tong tien hang|tong so luong|khach (dua|tra)|tien (mat|thua|tra lai)|chuyen khoan|so tai khoan|thanh toan (bang|qua)|^tien the\b|^vietqr\b|change|cash|dia chi|mst|dien thoai|hotline|tel:|ngay |so hd|so bill|hoa don so|ma hd|tien khach/.test(
         plain,
       )
     )

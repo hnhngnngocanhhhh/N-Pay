@@ -115,5 +115,6 @@
   "Phiên đăng nhập hết hạn.": "Your session expired.",
   "Email chưa xác minh.": "Email not verified.",
   "Phiên đăng nhập không hợp lệ.": "Invalid session.",
-  "Phiên đã đăng xuất.": "This session was signed out."
+  "Phiên đã đăng xuất.": "This session was signed out.",
+  "Ảnh này đã có trong một hóa đơn của chuyến đi. Hãy kiểm tra danh sách hóa đơn.": "This photo is already attached to a receipt in this trip. Check the receipt list."
 }

@@ -85,6 +85,29 @@ test("Bill edits preserve identity and photos, revoke claims, reject stale write
   const cmd = (who, kind, body, key) =>
     request(who, path + "/commands/trip." + kind, body, key);
   const { bill } = await request(0, path + "/commands/trip.bill/", payload);
+  await assert.rejects(cmd(1, "bill", payload), /409.*Ảnh này đã có/);
+  assert.equal((await request(0, path)).trip.bills.length, 1);
+  const secondPhoto = Buffer.from([255, 216, 255, 1, 255, 217]).toString(
+    "base64",
+  );
+  const concurrent = await Promise.allSettled([
+    cmd(0, "bill", { ...payload, photo: secondPhoto }),
+    cmd(0, "bill", { ...payload, photo: secondPhoto }),
+  ]);
+  const accepted = concurrent.filter((r) => r.status === "fulfilled");
+  assert.equal(accepted.length, 1);
+  assert.match(
+    concurrent.find((r) => r.status === "rejected").reason.message,
+    /409.*Ảnh này đã có/,
+  );
+  const secondBill = accepted[0].value.bill;
+  await assert.rejects(
+    cmd(0, "edit-bill", { ...payload, bill: secondBill, revision: 1 }),
+    /409.*Ảnh này đã có/,
+  );
+  await cmd(0, "cancel", { bill: secondBill });
+  const replacement = await cmd(0, "bill", { ...payload, photo: secondPhoto });
+  await cmd(0, "cancel", { bill: replacement.bill });
   const getBill = async () =>
     (await request(0, path)).trip.bills.find((b) => b.id === bill);
   const initial = await getBill();

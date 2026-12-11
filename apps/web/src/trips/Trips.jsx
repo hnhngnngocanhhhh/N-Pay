@@ -377,7 +377,7 @@ export function TripOverview() {
     task = useTask(),
     [showBudget, setBudget] = useState(false);
   const spent = g.ledger.spent[uid] || 0,
-    budget = g.trip.budgets[uid] ?? 300000;
+    budget = g.trip.budgets[uid];
   const sum = (key) =>
     g.ledger.debts
       .filter((d) => d[key] === uid)
@@ -406,7 +406,11 @@ export function TripOverview() {
           [
             tr("Tôi đã tiêu"),
             funds(spent),
-            tr("Ngân sách cá nhân") + " · " + funds(budget),
+            budget == null
+              ? tr("Chưa đặt ngân sách cá nhân")
+              : tr(spent > budget ? "Vượt ngân sách" : "Ngân sách còn lại") +
+                " · " +
+                funds(Math.abs(budget - spent)),
           ],
           [
             tr("Tôi còn phải trả"),
@@ -445,7 +449,11 @@ export function TripOverview() {
             className="text-button"
             onClick={() => setBudget(!showBudget)}
           >
-            {tr("Sửa ngân sách cá nhân")}
+            {tr(
+              budget == null
+                ? "Đặt ngân sách cá nhân"
+                : "Sửa ngân sách cá nhân",
+            )}
           </button>
           {showBudget && (
             <Form
@@ -463,9 +471,24 @@ export function TripOverview() {
                   max="2147483647"
                   required
                   name="amount"
-                  defaultValue={budget}
+                  defaultValue={budget ?? ""}
                 />
               </Field>
+              {budget != null && (
+                <Button
+                  secondary
+                  type="button"
+                  disabled={task.busy}
+                  onClick={() =>
+                    task.run(async () => {
+                      await cmd("trip.budget", { remove: true });
+                      setBudget(false);
+                    })
+                  }
+                >
+                  {tr("Bỏ ngân sách cá nhân")}
+                </Button>
+              )}
             </Form>
           )}
           {!g.trip.closed && g.owner === uid && (

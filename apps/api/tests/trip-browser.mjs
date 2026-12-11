@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { readQR } from "./read-qr.mjs";
 import { sendReceipt } from "./sepay-fixture.mjs";
 
@@ -27,6 +28,22 @@ export async function checkTripBrowser({
   const group = page.url().split("/").pop(),
     path = "/groups/" + group;
   const code = (await req(0, path)).fundCode;
+  await page.getByText("Chưa đặt ngân sách cá nhân", { exact: true }).waitFor();
+  assert.deepEqual((await req(0, path)).trip.budgets, {});
+  await page.getByRole("button", { name: "Đặt ngân sách cá nhân" }).click();
+  assert.equal(await page.getByLabel("Ngân sách của tôi (₫)").inputValue(), "");
+  await page.getByLabel("Ngân sách của tôi (₫)").fill("30001");
+  await page.getByRole("button", { name: "Lưu ngân sách" }).click();
+  await page.getByText(/Ngân sách còn lại.*30.001/).waitFor();
+  await page.getByRole("link", { name: "Tổng kết", exact: true }).click();
+  await page.getByRole("table").getByRole("link").click();
+  await page
+    .getByText(
+      "Thành viên chưa có khoản chi, ứng tiền hoặc hoàn tiền đã xác nhận.",
+      { exact: true },
+    )
+    .waitFor();
+  await page.goto(origin + "/g/" + group);
   assert.equal(
     await page.getByLabel("Liên kết tham gia", { exact: true }).inputValue(),
     origin + "/join?code=" + code,
@@ -44,7 +61,9 @@ export async function checkTripBrowser({
     .getByRole("heading", { name: "Đà Lạt cuối tuần", exact: true })
     .waitFor();
   await req(1, "/fund-codes/join", { code, group });
+  assert.deepEqual((await req(1, path)).trip.budgets, {});
   await page.reload();
+  await page.getByText(/Ngân sách còn lại.*30.001/).waitFor();
   await page.getByRole("link", { name: "Thêm hóa đơn" }).click();
   // Render a known receipt and run the actual local OCR worker.
   const fixture = await browser.newPage({
@@ -71,6 +90,9 @@ export async function checkTripBrowser({
     await page.getByLabel("Tổng trên hóa đơn (₫)").inputValue(),
     "80000",
   );
+  await page.getByLabel("Tổng trên hóa đơn (₫)").fill("79900");
+  await page.getByText(/Tổng các món và điều chỉnh đang vượt.*100/).waitFor();
+  await page.getByLabel("Tổng trên hóa đơn (₫)").fill("80000");
   await page.getByLabel("Tên quán hoặc hóa đơn").fill("Cà phê Mộc");
   await page.getByLabel("Số suất 1", { exact: true }).fill("3");
   await page.getByRole("button", { name: "Gửi để chọn món" }).click();
@@ -87,6 +109,23 @@ export async function checkTripBrowser({
   await page.locator('main input[type="checkbox"]').check();
   await page.getByRole("button", { name: "Xác nhận món của tôi" }).click();
   await page.getByRole("button", { name: "Cập nhật món của tôi" }).waitFor();
+  await page.getByText("Nhắc chọn món", { exact: true }).click();
+  const reminder = await page.getByLabel("Nội dung gửi nhóm").inputValue();
+  const tripView = await req(0, path);
+  assert.ok(reminder.includes(tripView.members[users[1].id].name));
+  assert.ok(reminder.endsWith(billPath));
+  await page
+    .context()
+    .grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  await page.getByRole("button", { name: "Sao chép lời nhắc" }).click();
+  await page.getByText("Đã sao chép lời nhắc.", { exact: true }).waitFor();
+  assert.equal(
+    (await page.evaluate(() => navigator.clipboard.readText())).replaceAll(
+      "\r\n",
+      "\n",
+    ),
+    reminder,
+  );
   // Edit a real stored receipt and require all prior claims to be made again.
   await page.getByRole("link", { name: "Sửa hóa đơn", exact: true }).click();
   await page.getByLabel("Tên quán hoặc hóa đơn").fill("Cà phê Mộc đã sửa");
@@ -197,11 +236,86 @@ export async function checkTripBrowser({
     await page.getByRole("button", { name: "Xác nhận đã nhận" }).click();
     await page.getByText("Đã nhận tiền", { exact: true }).waitFor();
     assert.equal((await req(1, path)).ledger.debts[0].amount, 30000);
+    await page.getByRole("link", { name: "Tổng kết", exact: true }).click();
+    await page.getByRole("heading", { name: "Tổng kết chuyến đi" }).waitFor();
+    const debtor = tripView.members[users[1].id].name;
+    const balanceRow = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: debtor, exact: true }) });
+    const balanceCells = await balanceRow.getByRole("cell").allTextContents();
+    assert.deepEqual(
+      balanceCells.slice(1).map((s) => Number(s.replace(/\D/g, ""))),
+      [40000, 0, 30000, 0],
+    );
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Tải bảng CSV" }).click(),
+    ]);
+    assert.ok(download.suggestedFilename().endsWith(".csv"));
+    const exported = await readFile(await download.path(), "utf8");
+    assert.ok(exported.includes('"' + debtor + '",40000,0,30000,0'));
+    await balanceRow.getByRole("link", { name: debtor }).click();
+    await page.getByRole("heading", { name: "Sao kê thành viên" }).waitFor();
+    await page.reload();
+    const confirmed = (await req(0, path)).trip.payments.find(
+      (p) => p.status === "confirmed",
+    );
+    const billLink = page.getByRole("link", {
+      name: "Cà phê Mộc đã sửa",
+      exact: true,
+    });
+    assert.equal(
+      await billLink.getAttribute("href"),
+      new URL(billPath).pathname,
+    );
+    const repaymentLink = page.locator(
+      'a[href$="?payment=' + confirmed.id + '"]',
+    );
+    await repaymentLink.waitFor();
+    const [statementFile] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Tải sao kê CSV" }).click(),
+    ]);
+    const statement = await readFile(await statementFile.path(), "utf8");
+    assert.ok(
+      statement.includes(receiptId) &&
+        statement.includes('"Cà phê Mộc đã sửa",40000,0,"",""'),
+    );
+    assert.ok(
+      statement.includes(confirmed.id) && statement.includes(',"","",10000,0'),
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await repaymentLink.click();
+    await page.waitForFunction(
+      (id) => document.activeElement.id === "repayment-" + id,
+      confirmed.id,
+    );
+    await page.goto(origin + "/g/" + group);
+    await page.getByText(/Vượt ngân sách.*9.999/).waitFor();
+    await page.getByRole("button", { name: "Sửa ngân sách cá nhân" }).click();
+    await page.getByRole("button", { name: "Bỏ ngân sách cá nhân" }).click();
+    await page
+      .getByText("Chưa đặt ngân sách cá nhân", { exact: true })
+      .waitFor();
+    assert.deepEqual((await req(0, path)).trip.budgets, {});
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     assert.ok(
       !(await req(0, "/me")).groups.find((g) => g.id === group).tasks.length,
     );
     await page.goto(billPath);
     await page.getByText("Đã tính nợ", { exact: true }).waitFor();
+    assert.equal(
+      await page.getByText("Nhắc chọn món", { exact: true }).count(),
+      0,
+    );
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -243,6 +357,15 @@ export async function checkTripBrowser({
     assert.ok(
       (await tasks()).some((t) => t.id === nextId && t.kind === "review-items"),
     );
+    await page.goto(origin + "/g/" + group + "/bills/" + nextId);
+    await page
+      .getByText("Remind members to claim items", { exact: true })
+      .click();
+    const missingItems = await page
+      .getByLabel("Message for the group")
+      .inputValue();
+    assert.ok(missingItems.includes("Unclaimed items or portions: Ve × 1."));
+    assert.ok(missingItems.endsWith(page.url()));
     await take(2, 1);
     assert.ok(!(await tasks()).some((t) => t.id === nextId));
     await req(0, cmds + "payout", {

@@ -34,6 +34,7 @@ export function BillForm({ bill }) {
   const scanLock = useRef(false);
   const sum =
     items.reduce((s, i) => s + Number(i.amount || 0), 0) + Number(adjust);
+  const difference = total === "" ? null : Number(total) - sum;
   function row(i, key, value) {
     setItems((current) =>
       current.map((item, j) => (j === i ? { ...item, [key]: value } : item)),
@@ -54,7 +55,9 @@ export function BillForm({ bill }) {
       setTotal(result.total === null ? "" : String(result.total));
       setMessage(
         tr(
-          "Kiểm tra tên món, thành tiền và tổng in trên hóa đơn trước khi gửi.",
+          result.total === null
+            ? "OCR chưa đọc được tổng tiền. Hãy nhập tổng in trên hóa đơn."
+            : "Kiểm tra tên món, thành tiền và tổng in trên hóa đơn trước khi gửi.",
         ),
       );
     } catch (e) {
@@ -299,6 +302,16 @@ export function BillForm({ bill }) {
                   onChange={(e) => setTotal(e.target.value)}
                 />
               </Field>
+              {difference !== null && difference !== 0 && (
+                <Notice>
+                  {tr(
+                    difference > 0
+                      ? "Tổng các món và điều chỉnh còn thiếu"
+                      : "Tổng các món và điều chỉnh đang vượt",
+                  )}{" "}
+                  {funds(Math.abs(difference))}
+                </Notice>
+              )}
               <Feedback task={task} />
               <Button>
                 {tr(bill ? "Lưu và yêu cầu chọn lại" : "Gửi để chọn món")}

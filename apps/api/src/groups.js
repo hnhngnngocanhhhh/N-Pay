@@ -171,7 +171,9 @@ export async function groupView(db, user, id, connections = []) {
                   },
                 ]),
             ),
-            budgets: { [user.id]: row.state.trip.budgets[user.id] ?? 300000 },
+            budgets: Object.hasOwn(trip.budgets, user.id)
+              ? { [user.id]: trip.budgets[user.id] }
+              : {},
           },
           ledger,
         }
@@ -296,7 +298,7 @@ export async function command(
           ? reviewSepay(g, user.id, p, now)
           : applyTripCommand(g, user.id, kind, p, now);
     if (kind === "trip.bill" || kind === "trip.edit-bill")
-      await saveBillPhoto(db, gid, result.bill, p.photo);
+      await saveBillPhoto(db, g, result.bill, p.photo);
     return record(db, g, before, user.id, kind, result);
   }
   if (kind.startsWith("activity.")) {

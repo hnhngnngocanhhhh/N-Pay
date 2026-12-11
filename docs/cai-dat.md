@@ -128,7 +128,7 @@ Mở [API health check](http://localhost:3001/healthz). Kết quả `{"status":"
 - Mỗi người chọn các món mình dùng. Món dùng chung chia đều cho người chọn. Dòng có số suất được chia theo số suất từng người nhận. Người không dùng món nào có thể xác nhận lựa chọn trống. Khi mọi người đã phản hồi mà vẫn còn món hoặc suất chưa có người nhận, có thể cập nhật lựa chọn để chốt bill.
 - Trang **Công nợ** cộng các hóa đơn đã chốt và bù trừ giữa từng cặp. Giao dịch đúng mã trên tài khoản đã bật SePay được ghi theo số thực nhận. Các khoản tiền mặt và khoản trả thủ công chờ người nhận xác nhận.
 - Sau khi chốt hoặc hủy các bill mở, người tạo có thể **Kết thúc chuyến đi**. Thành viên vẫn có thể trả phần còn lại, kể cả ghi nhiều khoản trong một lần và theo dõi riêng từng người nhận.
-- Ngân sách khởi điểm là 300.000 ₫ mỗi người, có thể sửa. Ảnh được nén thành JPEG, lưu ở PostgreSQL và tải qua API có kiểm tra thành viên. Khi triển khai, áp dụng đủ các migration và cho phép request ảnh tại API tới 1.700 KB.
+- Mỗi thành viên có thể tự đặt, sửa hoặc bỏ ngân sách riêng. Ảnh được nén thành JPEG, lưu ở PostgreSQL và tải qua API có kiểm tra thành viên. Khi triển khai, áp dụng đủ các migration và cho phép request ảnh tại API tới 1.700 KB.
 
 ### Sổ quỹ trả trước đã có từ phiên bản cũ
 

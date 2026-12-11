@@ -11,6 +11,7 @@ import {
 } from "../ui";
 import { funds, time, receiptImage } from "../client";
 import { tr } from "../locale";
+import { BillReminder } from "./BillReminder";
 import { claimedUnits, totalClaimed } from "../../../../shared/trip-items.mjs";
 export const billState = {
   choosing: "Đang chọn món",
@@ -193,6 +194,7 @@ export function Bill({ bill }) {
           {bill.status === "posted" && (
             <Button to={base + "/debts"}>{tr("Xem công nợ")}</Button>
           )}
+          <BillReminder bill={bill} missing={missing} />
           {bill.status === "choosing" &&
             [bill.author, bill.payer].includes(uid) && (
               <Button secondary to={base + "/bills/" + bill.id + "/edit"}>

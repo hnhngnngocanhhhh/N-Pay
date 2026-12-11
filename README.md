@@ -23,7 +23,7 @@
 
 ## How it works
 
-1. **Create a trip and share its nine-digit code.** Members can start adding receipts immediately. Each person has an editable VND 300,000 planning budget.
+1. **Create a trip and share its nine-digit code.** Members can start adding receipts immediately. Each person can set a private VND budget and track the amount left or overspent.
 2. **Photograph or upload a receipt.** Vietnamese OCR uses Tesseract.js and a bundled neural text recognition model on the device. Check the item names, line amounts and printed total, select who paid the merchant and who attended, then share the receipt. Manual entry is also available. Members can reopen the saved image.
 3. **Each attendee claims their own items.** Split a shared dish equally or enter how many units each person took. For a line with three coffees, one friend can claim two and another can claim one. The bill posts once everyone has responded and all items and portions have been claimed. Surcharges and discounts are allocated proportionally in whole dong. The home screen links directly to receipts that need your attention.
 4. **Repay at your own pace.** N-Pay offsets advances between each pair. For a SePay-connected recipient, create an instalment QR and transfer with its memo. Each verified incoming transfer updates the remaining debt automatically. Cash and transfers to unconnected accounts use recipient confirmation.
