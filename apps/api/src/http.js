@@ -1,4 +1,11 @@
 import express from "express";
+import { receiptChain, MAINNET } from "./receipt-chain.js";
+import {
+  processPostedProof,
+  cronAuthorized,
+  drainProofs,
+  verifyReceipt,
+} from "./receipt-proofs.js";
 import { registerSepayWebhook, sepayConnections } from "./sepay.js";
 import cors from "cors";
 import { once, check, label, transaction, Problem, uuid } from "./db.js";
@@ -24,6 +31,7 @@ export function createApp(
     registration,
     sepay = sepayConnections(),
     defer = () => {},
+    chain = receiptChain({ seed: null }),
   } = {},
 ) {
   const app = express();
@@ -50,6 +58,20 @@ export function createApp(
     await pool.query("select 1 from npay.groups limit 0");
     res.json({ status: "ok" });
   });
+  app.get("/api/receipt-issuer", async (req, res) => {
+    res.set("Cache-Control", "no-store").json({
+      address: await chain.identity(),
+      mainnet: chain.genesis === MAINNET,
+    });
+  });
+  app.get("/api/internal/receipt-proofs", async (req, res) => {
+    check(
+      cronAuthorized(req.get("authorization"), process.env.CRON_SECRET),
+      "Không có quyền.",
+      401,
+    );
+    res.set("Cache-Control", "no-store").json(await drainProofs(pool, chain));
+  });
   app.use("/api", async (req, res, next) => {
     res.set("Cache-Control", "no-store");
     const token = req.get("authorization")?.match(/^Bearer ([^ ]+)$/)?.[1];
@@ -66,7 +88,25 @@ export function createApp(
       (db) => fn(db, req),
     );
     res.json(result);
+    if (req.params.kind === "trip.choose" && result.status === "posted") {
+      defer(
+        processPostedProof(pool, chain, req.params.gid, result.bill).catch(() =>
+          console.warn("Receipt proof queued for retry"),
+        ),
+      );
+    }
   };
+  app.post("/api/groups/:gid/bills/:id/proof", async (req, res) => {
+    res.json(
+      await verifyReceipt(
+        pool,
+        chain,
+        req.user.id,
+        req.params.gid,
+        req.params.id,
+      ),
+    );
+  });
   app.post(
     [
       "/api/groups/:gid/commands/trip.bill",
@@ -95,7 +135,16 @@ export function createApp(
       .type("image/jpeg")
       .send(rows[0].image);
   });
+  let nextProofSweep = 0;
   app.get("/api/me", async (req, res) => {
+    if (Date.now() >= nextProofSweep) {
+      nextProofSweep = Date.now() + 60_000;
+      defer(
+        drainProofs(pool, chain, 3).catch(() =>
+          console.warn("Receipt proof sweep deferred"),
+        ),
+      );
+    }
     defer(
       notifyLogin(pool, req.user, registration?.mail).catch(() =>
         console.warn("Login notification unavailable"),

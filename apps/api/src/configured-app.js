@@ -1,6 +1,7 @@
 import { authenticate } from "./session.js";
 import { createApp } from "./http.js";
 import { mailConfigurationIssue } from "./mail.js";
+import { receiptChain } from "./receipt-chain.js";
 
 export function configuredApp(pool, options = {}) {
   const env = process.env;
@@ -19,6 +20,7 @@ export function configuredApp(pool, options = {}) {
     (token) =>
       authenticate(pool, token, env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     {
+      chain: receiptChain(),
       ...options,
       origins: env.WEB_ORIGIN.split(",").map((origin) => origin.trim()),
     },

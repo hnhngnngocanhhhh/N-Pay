@@ -12,6 +12,7 @@
     "reconcile": "node --env-file-if-exists=.env src/reconcile.js"
   },
   "dependencies": {
+    "@solana/kit": "^8.6.0",
     "@vercel/functions": "^4.0.0",
     "cors": "^2.8.5",
     "express": "^5.1.0",

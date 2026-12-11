@@ -13,6 +13,7 @@ import { createOrder, publicOrders, acceptAllocation } from "./orders.js";
 import { hasBankAccess } from "./bank.js";
 import { findFundByCode } from "./fund-codes.js";
 import { applyTripCommand, saveBillPhoto, tripLedger } from "./trips.js";
+import { queuePostedBill } from "./receipt-proofs.js";
 import {
   connectionFor,
   publicSepayPayment,
@@ -289,6 +290,12 @@ export async function command(
           : applyTripCommand(g, user.id, kind, p, now);
     if (kind === "trip.bill" || kind === "trip.edit-bill")
       await saveBillPhoto(db, g, result.bill, p.photo);
+    if (kind === "trip.choose" && result.status === "posted")
+      await queuePostedBill(
+        db,
+        gid,
+        g.trip.bills.find((b) => b.id === result.bill),
+      );
     return record(db, g, before, user.id, kind, result);
   }
   if (kind.startsWith("activity.")) {

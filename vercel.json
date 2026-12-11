@@ -4,6 +4,7 @@
   "buildCommand": "npm run build:public --workspace @npay/web",
   "outputDirectory": "apps/web/dist",
   "regions": ["sin1"],
+  "crons": [{ "path": "/api/internal/receipt-proofs", "schedule": "12 3 * * *" }],
   "functions": {
     "api/router.js": { "maxDuration": 60 }
   },

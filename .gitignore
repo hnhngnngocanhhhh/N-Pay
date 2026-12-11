@@ -34,4 +34,5 @@ design-preview/
 docs/demo/
 playwright-report/
 test-results/
+__pycache__/
 .vercel/

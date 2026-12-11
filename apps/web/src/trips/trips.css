@@ -168,3 +168,9 @@ fieldset {
     grid-column: 1 / -1;
   }
 }
+.receipt-proof {
+  margin-block: 0.75rem;
+}
+.receipt-proof p {
+  margin-block: 0.5rem;
+}

@@ -278,6 +278,10 @@ export async function checkTripBrowser({
     await member.getByRole("spinbutton", { name: /Suất của tôi/ }).fill("2");
     await member.getByRole("button", { name: "Xác nhận món của tôi" }).click();
     await member.getByText("Đã tính nợ", { exact: true }).waitFor();
+    await member.getByRole("button", { name: "Kiểm tra biên nhận", exact: true }).click();
+    await member.getByText(process.env.NPAY_PROOF_TEST_RPC
+      ? "Biên nhận khớp với bằng chứng đã chốt trên Solana."
+      : "N-Pay chưa cấu hình ví ký biên nhận.", { exact: true }).waitFor({timeout:75000});
     assert.equal((await req(1, path)).ledger.debts[0].amount, 40000);
     await member.getByRole("link", { name: "Xem công nợ" }).click();
     await member

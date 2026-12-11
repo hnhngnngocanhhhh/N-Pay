@@ -10,6 +10,7 @@ import { setBankAccess } from "../src/bank.js";
 import { createServer as viteServer } from "vite";
 import { cluster, freePort } from "./cluster.js";
 import { createApp } from "../src/http.js";
+import { localTestChain } from "./receipt-proof/local-chain.mjs";
 import { transaction, check } from "../src/db.js";
 import { reconcile } from "../src/orders.js";
 
@@ -54,6 +55,7 @@ async function checkScreens(width, height) {
       },
       {
         origins: true,
+        chain: localTestChain(),
         sepay:[receiver],
         registration: {
           secret: randomUUID(),

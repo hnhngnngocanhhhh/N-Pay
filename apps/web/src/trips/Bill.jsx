@@ -12,6 +12,7 @@ import {
 import { funds, time, receiptImage } from "../client";
 import { tr } from "../locale";
 import { BillReminder } from "./BillReminder";
+import { ReceiptProof } from "./ReceiptProof";
 import { claimedUnits, totalClaimed } from "../../../../shared/trip-items.mjs";
 export const billState = {
   choosing: "Đang chọn món",
@@ -199,7 +200,10 @@ export function Bill({ bill }) {
             />
           )}
           {bill.status === "posted" && (
-            <Button to={base + "/debts"}>{tr("Xem công nợ")}</Button>
+            <>
+              <Button to={base + "/debts"}>{tr("Xem công nợ")}</Button>
+              <ReceiptProof groupId={g.id} billId={bill.id} />
+            </>
           )}
           <BillReminder bill={bill} missing={missing} />
           {bill.status === "choosing" &&

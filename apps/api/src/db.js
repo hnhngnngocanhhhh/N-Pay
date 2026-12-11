@@ -67,7 +67,7 @@ export async function transaction(pool, fn) {
     db.release();
   }
 }
-function canonical(v) {
+export function canonical(v) {
   if (Array.isArray(v)) return v.map(canonical);
   if (v && typeof v === "object")
     return Object.fromEntries(
