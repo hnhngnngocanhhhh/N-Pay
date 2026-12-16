@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { readQR } from "./read-qr.mjs";
 import { sendReceipt } from "./sepay-fixture.mjs";
+import { checkAiBrowser } from "./ai-browser.mjs";
 
 export async function checkTripBrowser({
   page,
@@ -160,6 +161,11 @@ export async function checkTripBrowser({
   await page.getByRole("button", { name: "Xem ảnh gốc" }).click();
   await page.getByAltText("Ảnh hóa đơn", { exact: true }).waitFor();
   const portions = page.getByRole("spinbutton", { name: /Suất của tôi/ });
+  await page.getByText("Chọn món bằng lời với Groq", { exact: true }).click();
+  await page.getByLabel("Món bạn đã dùng").fill("Một trà đào");
+  await page.getByRole("button", { name: "Tìm món", exact: true }).click();
+  await page.getByRole("button", { name: "Thay lựa chọn hiện tại" }).click();
+  assert.equal(await portions.inputValue(), "1");
   await portions.fill("1.5");
   await page.getByRole("button", { name: "Xác nhận món của tôi" }).click();
   assert.equal(
@@ -321,6 +327,7 @@ export async function checkTripBrowser({
     await page.getByRole("button", { name: "Xác nhận đã nhận" }).click();
     await page.getByText("Đã nhận tiền", { exact: true }).waitFor();
     assert.equal((await req(1, path)).ledger.debts[0].amount, 30000);
+    await checkAiBrowser(page, origin, group, photo);
     await page.getByRole("link", { name: "Tổng kết", exact: true }).click();
     await page.getByRole("heading", { name: "Tổng kết chuyến đi" }).waitFor();
     const debtor = tripView.members[users[1].id].name;

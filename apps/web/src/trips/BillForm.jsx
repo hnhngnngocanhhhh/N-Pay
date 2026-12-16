@@ -13,6 +13,7 @@ import {
 import { tr } from "../locale";
 import { funds } from "../client";
 import { receiptPhoto, readReceipt } from "./receipt";
+import { BillDraft } from "../ai/BillDraft";
 
 const blank = () => ({ name: "", amount: "" });
 export function BillForm({ bill }) {
@@ -37,6 +38,16 @@ export function BillForm({ bill }) {
   const sum =
     items.reduce((s, i) => s + Number(i.amount || 0), 0) + Number(adjust);
   const difference = total === "" ? null : Number(total) - sum;
+  const similar =
+    title.trim() &&
+    g.trip.bills.find(
+      (other) =>
+        other.id !== bill?.id &&
+        other.status !== "cancelled" &&
+        other.payer === payer &&
+        other.total === Number(total) &&
+        other.title.trim().toLowerCase() === title.trim().toLowerCase(),
+    );
   function row(i, key, value) {
     setItems((current) =>
       current.map((item, j) => (j === i ? { ...item, [key]: value } : item)),
@@ -165,73 +176,88 @@ export function BillForm({ bill }) {
           }
         >
           <div className="trip-columns receipt-columns">
-            <Panel title={tr("Ảnh hóa đơn")}>
-              {bill?.photo && !photo && (
-                <p className="muted">
-                  {tr("Ảnh gốc được giữ lại. Chọn ảnh mới nếu cần thay thế.")}
-                </p>
-              )}
-              {photo && (
-                <img
-                  src={photo}
-                  className="receipt-photo"
-                  alt={tr("Ảnh hóa đơn")}
+            <div className="trip-home-list">
+              {!replacement && (
+                <BillDraft
+                  photo={photo}
+                  apply={(image, data) => {
+                    applyScan(image, data);
+                    setMessage(
+                      tr(
+                        "Kiểm tra tên món, thành tiền và tổng in trên hóa đơn trước khi gửi.",
+                      ),
+                    );
+                  }}
                 />
               )}
-              <Field label={tr("Chụp hóa đơn")}>
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={(e) => scan(e.target)}
-                />
-              </Field>
-              <Field label={tr("Chọn ảnh có sẵn")}>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => scan(e.target)}
-                />
-              </Field>
-              <p className="muted">
-                {tr(
-                  "OCR đọc tiếng Việt trên thiết bị. Bạn cũng có thể nhập tay.",
+              <Panel title={tr("Ảnh hóa đơn")}>
+                {bill?.photo && !photo && (
+                  <p className="muted">
+                    {tr("Ảnh gốc được giữ lại. Chọn ảnh mới nếu cần thay thế.")}
+                  </p>
                 )}
-              </p>
-              {progress !== null && (
-                <p role="status">
-                  {tr("Đang đọc hóa đơn")} · {progress}%
+                {photo && (
+                  <img
+                    src={photo}
+                    className="receipt-photo"
+                    alt={tr("Ảnh hóa đơn")}
+                  />
+                )}
+                <Field label={tr("Chụp hóa đơn")}>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={(e) => scan(e.target)}
+                  />
+                </Field>
+                <Field label={tr("Chọn ảnh có sẵn")}>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => scan(e.target)}
+                  />
+                </Field>
+                <p className="muted">
+                  {tr(
+                    "OCR đọc tiếng Việt trên thiết bị. Bạn cũng có thể nhập tay.",
+                  )}
                 </p>
-              )}
-              {message && <Notice>{message}</Notice>}
-              {replacement && (
-                <div className="actions">
-                  <Button
-                    type="button"
-                    secondary
-                    onClick={() => {
-                      setReplacement(null);
-                      setMessage("");
-                    }}
-                  >
-                    {tr("Giữ hóa đơn đang nhập")}
-                  </Button>
-                  <Button
-                    type="button"
-                    secondary
-                    onClick={() => {
-                      applyScan(replacement.image, replacement.result);
-                      setReplacement(null);
-                      setMessage(
-                        tr("Bạn có thể nhập hoặc sửa các món bên dưới."),
-                      );
-                    }}
-                  >
-                    {tr("Dùng ảnh mới và nhập lại các món")}
-                  </Button>
-                </div>
-              )}
-            </Panel>
+                {progress !== null && (
+                  <p role="status">
+                    {tr("Đang đọc hóa đơn")} · {progress}%
+                  </p>
+                )}
+                {message && <Notice>{message}</Notice>}
+                {replacement && (
+                  <div className="actions">
+                    <Button
+                      type="button"
+                      secondary
+                      onClick={() => {
+                        setReplacement(null);
+                        setMessage("");
+                      }}
+                    >
+                      {tr("Giữ hóa đơn đang nhập")}
+                    </Button>
+                    <Button
+                      type="button"
+                      secondary
+                      onClick={() => {
+                        applyScan(replacement.image, replacement.result);
+                        setReplacement(null);
+                        setMessage(
+                          tr("Bạn có thể nhập hoặc sửa các món bên dưới."),
+                        );
+                      }}
+                    >
+                      {tr("Dùng ảnh mới và nhập lại các món")}
+                    </Button>
+                  </div>
+                )}
+              </Panel>
+            </div>
             <Panel title={tr("Kiểm tra hóa đơn")}>
               <Field
                 label={tr("Tên quán hoặc hóa đơn")}
@@ -376,6 +402,20 @@ export function BillForm({ bill }) {
                       : "Tổng các món và điều chỉnh đang vượt",
                   )}{" "}
                   {funds(Math.abs(difference))}
+                </Notice>
+              )}
+              {similar && (
+                <Notice>
+                  <span>
+                    {tr("Đã có hóa đơn cùng tên, người trả và số tiền.")}
+                  </span>
+                  <a
+                    href={base + "/bills/" + similar.id}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {tr("Đối chiếu")}
+                  </a>
                 </Notice>
               )}
               <Feedback task={task} />

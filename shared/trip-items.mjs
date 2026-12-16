@@ -11,3 +11,12 @@ export function totalClaimed(bill, itemId, except) {
     0,
   );
 }
+
+export function recentPostedBills(trip) {
+  return trip.bills
+    .filter((bill) => bill.status === "posted")
+    .sort((a, b) =>
+      (b.posted || b.created || "").localeCompare(a.posted || a.created || ""),
+    )
+    .slice(0, 100);
+}

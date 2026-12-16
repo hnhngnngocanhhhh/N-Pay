@@ -64,6 +64,10 @@ In a second terminal, start or restart the frontend with `npm run dev`. The [API
 
 After filling in the environment files, `npm run doctor` checks required configuration without printing secrets. Run `npm run migrate`, then use `npm run dev:full` to start both the frontend and API in one terminal. Press Ctrl+C to stop both. The existing separate `npm run dev` and `npm run api` commands remain available for frontend hot reload and API watch mode.
 
+### Groq assistant
+
+Set `GROQ_API_KEY` in `apps/api/.env`, run `npm run doctor -- --groq` to check model availability, apply migrations with `npm run migrate` and restart the API. Open **AI assistant** inside a trip or group fund to ask about the ledger. Trips also support spending categories, photo and voice drafts, item matching and editable repayment reminders. Review drafts before submitting. The **Scan photo with Groq** action sends a compressed image to Groq. The regular OCR controls process photos on your device. [Setup, data flow and limits](docs/cai-dat.md#groq-ai)
+
 ## Project layout
 
 | Component | Responsibility |

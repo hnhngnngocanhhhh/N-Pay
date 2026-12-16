@@ -19,6 +19,7 @@ import { BillList, searchText } from "./BillList";
 import { TripTools } from "./TripTools";
 import { RepaymentAccount, RepaymentQR } from "./RepaymentAccount";
 import { SepayStart, SepayDetails } from "./Sepay";
+import { DebtReminder } from "../ai/DebtReminder";
 import "./trips.css";
 
 export function TripHome() {
@@ -176,7 +177,7 @@ export function NewTrip() {
   );
 }
 function Pair({ d }) {
-  const { g, uid, cmd } = useApp(),
+  const { g, uid, cmd, home } = useApp(),
     task = useTask();
   const [entered, setEntered] = useState(null);
   const [channel, setChannel] = useState("");
@@ -264,6 +265,9 @@ function Pair({ d }) {
             </Form>
           </details>
         ))}
+      {uid === d.to && !pending && home.aiEnabled && (
+        <DebtReminder key={d.amount} debt={d} />
+      )}
       {uid === d.to &&
         !pending &&
         g.trip.payouts?.[uid] &&

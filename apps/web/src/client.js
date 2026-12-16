@@ -51,16 +51,19 @@ export async function receiptImage(group, bill, signal) {
   if (!response.ok) throw Error(tr("Không tìm thấy ảnh."));
   return response.blob();
 }
-export async function api(path, body) {
+export async function api(path, body, { readOnly = false } = {}) {
   if (!configured)
     throw Error(
       tr("Dịch vụ tài khoản chưa được kết nối. Vui lòng thử lại sau."),
     );
   const { data } = await auth.getSession();
   if (!data.session) throw Error(tr("Phiên đã hết hạn. Hãy đăng nhập lại."));
-  const fingerprint = data.session.user.id + path + JSON.stringify(body);
-  let key = pending.get(fingerprint);
-  if (body !== undefined && !key) {
+  const audio = body instanceof Blob;
+  const payload = audio ? body : JSON.stringify(body);
+  const fingerprint =
+    !readOnly && body !== undefined && data.session.user.id + path + payload;
+  let key = fingerprint && pending.get(fingerprint);
+  if (fingerprint && !key) {
     key = crypto.randomUUID();
     pending.set(fingerprint, key);
   }
@@ -68,14 +71,14 @@ export async function api(path, body) {
     method: body === undefined ? "GET" : "POST",
     headers: {
       Authorization: "Bearer " + data.session.access_token,
-      ...(body === undefined
-        ? {}
-        : { "Content-Type": "application/json", "Idempotency-Key": key }),
+      ...(body !== undefined &&
+        !audio && { "Content-Type": "application/json" }),
+      ...(key && { "Idempotency-Key": key }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: payload,
     signal: AbortSignal.timeout(35000),
   });
-  if (r.ok || r.status < 500) pending.delete(fingerprint);
+  if (fingerprint && (r.ok || r.status < 500)) pending.delete(fingerprint);
   if (r.status === 401) {
     await auth.signOut({ scope: "local" });
     window.location.replace(
@@ -85,6 +88,12 @@ export async function api(path, body) {
   }
   if (!r.ok) throw Error(tr(result.error) || tr("Chưa thể tải dữ liệu."));
   return result;
+}
+export function askAI(group, action, input) {
+  const path = "/groups/" + group + "/ai/" + action;
+  if (action === "voice")
+    return api(path + "?language=" + locale, input, { readOnly: true });
+  return api(path, { ...input, language: locale }, { readOnly: true });
 }
 export const funds = (n) =>
   new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-GB").format(n) + " ₫";

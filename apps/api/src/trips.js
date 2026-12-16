@@ -421,8 +421,7 @@ export function applyTripCommand(g, actor, kind, p, now) {
   return { bill: bill.id, status: bill.status };
 }
 
-export async function saveBillPhoto(db, group, bill, photo) {
-  if (!photo) return;
+export function billPhotoBytes(photo) {
   check(
     typeof photo === "string" &&
       photo.length <= 1600000 &&
@@ -441,6 +440,12 @@ export async function saveBillPhoto(db, group, bill, photo) {
     "Ảnh hóa đơn phải là JPEG.",
     422,
   );
+  return bytes;
+}
+
+export async function saveBillPhoto(db, group, bill, photo) {
+  if (!photo) return;
+  const bytes = billPhotoBytes(photo);
   // The command holds the group row lock until the photo and bill commit together.
   const activePhotos = group.trip.bills
     .filter((entry) => entry.photo && entry.status !== "cancelled")

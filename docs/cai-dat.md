@@ -64,6 +64,26 @@ Trên Windows, chạy `./scripts/connect-gmail.ps1` trong PowerShell để nhậ
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))" | Set-Clipboard
 ```
 
+### Groq AI
+
+1. Tạo khóa ở [Groq Console](https://console.groq.com/keys). Thêm `GROQ_API_KEY` vào `apps/api/.env` hoặc biến môi trường của máy chủ API. Khóa chỉ dùng phía máy chủ. Cả ba tính năng văn bản, ảnh và chép lời dùng chung khóa này.
+2. Từ thư mục gốc, chạy `npm run doctor -- --groq` để kiểm tra khóa và danh sách mô hình được cấp. Lệnh này chỉ đọc danh sách mô hình.
+3. Chạy `npm run migrate` trên cơ sở dữ liệu cần dùng để tạo bảng đếm lượt `011_ai_usage.sql`, rồi khởi động lại bằng `npm run dev:full`.
+
+| Biến tùy chọn | Mặc định | Công dụng |
+| --- | --- | --- |
+| `GROQ_TEXT_MODEL` | `openai/gpt-oss-120b` | Hỏi sổ, phân loại, nhập hóa đơn, khớp món và soạn lời nhắc. [JSON có cấu trúc](https://console.groq.com/docs/structured-outputs) |
+| `GROQ_VISION_MODEL` | `qwen/qwen3.8-27b` | Đọc ảnh JPEG. Mô hình đang ở giai đoạn preview. [Groq Vision](https://console.groq.com/docs/vision) |
+| `GROQ_AUDIO_MODEL` | `whisper-large-v3-turbo` | Chép lời theo ngôn ngữ giao diện. [Groq Speech to Text](https://console.groq.com/docs/speech-to-text) |
+
+- Mở **Trợ lý AI** trong chuyến đi hoặc quỹ nhóm. Khi gửi câu hỏi, Groq nhận câu hỏi, tối đa ba câu hỏi trước và tối đa 80 dòng dữ liệu gồm tên hiển thị, nhãn và số liệu trong sổ. API chỉ dùng ngân sách của người hỏi. Mở từng nguồn để đối chiếu. Chat chỉ tồn tại trong trang hiện tại.
+- Chọn **Phân loại với Groq** để nhóm tối đa 100 hóa đơn đã chốt gần nhất theo tiêu đề và tên món. Chuyển giữa **Cả nhóm** và **Của tôi** để xem tổng tính từ sổ. Trong phần ngân sách, nhập số ngày còn lại để chia đều khoản còn dư.
+- Trong **Thêm hóa đơn**, nhập “Hai tô phở 45k mỗi tô, trà đá 5k, giảm 10k” hoặc chọn **Đọc ảnh bằng Groq** để gửi ảnh đã nén. Xem lại từng dòng rồi chọn **Áp dụng vào hóa đơn**. Các nút chụp và chọn ảnh trong **Ảnh hóa đơn** dùng OCR tại máy. Trong hóa đơn đang chia, chọn **Chọn món bằng lời với Groq** để khớp mô tả với tên món và suất khả dụng.
+- **Ghi âm** cần trình duyệt hỗ trợ MediaRecorder, quyền micrô và HTTPS hoặc localhost. Nghe lại trước khi bấm **Gửi Groq chép lời**. Mỗi đoạn tối đa 60 giây và 2 MB. Có thể sửa bản chép trước khi gửi.
+- Trong **Công nợ**, người cần nhận tiền có thể soạn và sao chép lời nhắc khi khoản nợ chưa có giao dịch đang chờ. Groq nhận ngôn ngữ và giọng văn. N-Pay điền số tiền từ sổ và đường dẫn nội bộ.
+
+API kiểm tra thành viên đang hoạt động và giới hạn mỗi tài khoản 12 lượt/phút, 120 lượt/24 giờ. Bảng đếm chỉ lưu mã tài khoản, thời gian và số lượt. Mỗi lần chép lời và mỗi yêu cầu phân tích tính một lượt riêng. Hạn mức tổ chức Groq cũng áp dụng. [Mô hình hiện có](https://console.groq.com/docs/models) · [Hạn mức](https://console.groq.com/docs/rate-limits)
+
 ### Trình duyệt · `apps/web/.env.local`
 
 | Biến | Giá trị |

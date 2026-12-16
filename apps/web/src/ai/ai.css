@@ -1,0 +1,237 @@
+.ai-input {
+  border: 1px solid var(--control-line);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+@media (max-width: 760px) {
+  .topbar-inner .main-nav:has(a[href$="/ai"]) {
+    gap: 10px;
+    justify-content: space-between;
+  }
+  .page-heading .ai-actions {
+    margin: 0;
+  }
+}
+.ai-input:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--brand-line);
+}
+.ai-input textarea {
+  border: 0;
+  outline: none;
+  padding: 2px;
+  min-height: 68px;
+}
+.ai-input audio {
+  width: 100%;
+  height: 42px;
+}
+.ai-actions,
+.ai-days,
+.ai-bar-title,
+.ai-sources a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.ai-actions {
+  flex-wrap: wrap;
+  margin-block: 10px;
+}
+.ai-actions select {
+  width: auto;
+  flex: 1;
+}
+.ai-actions .btn {
+  white-space: normal;
+}
+.ai-input .ai-actions {
+  margin-bottom: 0;
+}
+.ai-input .btn:last-child {
+  margin-left: auto;
+}
+.ai-input .notice,
+.ai-choices .notice {
+  margin-bottom: 0;
+}
+.ai-record {
+  padding: 7px 2px;
+  font-size: 13px;
+}
+.ai-record::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border: 2px solid var(--brand-tint);
+  box-shadow: 0 0 0 1px var(--brand);
+  border-radius: 50%;
+  background: var(--brand);
+}
+.ai-file {
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+}
+.ai-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.ai-file:focus-within {
+  outline: 2px solid var(--brand);
+}
+.ai-preview,
+.ai-choices,
+.ai-log {
+  overflow-wrap: anywhere;
+}
+.ai-preview .receipt-photo {
+  max-height: 280px;
+}
+.ai-preview small,
+.ai-classify small {
+  display: block;
+  margin-top: 10px;
+}
+.ai-prompts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ai-prompts button,
+.ai-switch button {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  text-align: left;
+  color: var(--text);
+  font-size: 12px;
+}
+.ai-prompts button:hover,
+.ai-switch button[aria-pressed="true"] {
+  background: var(--brand-tint);
+  color: var(--brand-hover);
+  border-color: var(--brand-line);
+}
+.ai-switch button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.ai-switch button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.ai-caption {
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 12px;
+}
+.ai-log {
+  max-height: min(54vh, 540px);
+  overflow-y: auto;
+  padding-right: 5px;
+  margin-bottom: 18px;
+}
+.ai-log article + article {
+  padding-top: 20px;
+}
+.ai-question {
+  width: fit-content;
+  max-width: 90%;
+  margin-left: auto;
+  border-radius: 12px 12px 2px;
+  background: var(--brand-tint);
+  color: var(--brand-hover);
+  padding: 11px 14px;
+}
+.ai-log p {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  margin: 14px 0;
+}
+.ai-sources {
+  background: var(--soft);
+  border-radius: 5px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.ai-sources a {
+  padding-block: 11px;
+}
+.ai-sources a + a {
+  border-top: 1px solid var(--line);
+}
+.ai-sources strong,
+.ai-bar-title strong,
+.ai-category strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ai-bar,
+.ai-category summary {
+  display: block;
+  color: var(--text);
+  margin-top: 18px;
+  font-size: 13px;
+}
+.ai-category .trip-line {
+  font-size: 12px;
+}
+.ai-category summary::after {
+  content: "+";
+  float: right;
+  margin-top: -2.5em;
+}
+.ai-category[open] summary::after {
+  content: "−";
+}
+.ai-category .ai-bar-title {
+  padding-right: 18px;
+}
+.ai-bar progress,
+.ai-category progress,
+.ai-budget progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--brand-tint);
+}
+.ai-bar progress::-webkit-progress-bar,
+.ai-category progress::-webkit-progress-bar,
+.ai-budget progress::-webkit-progress-bar {
+  background: var(--brand-tint);
+}
+.ai-bar progress::-webkit-progress-value,
+.ai-category progress::-webkit-progress-value,
+.ai-budget progress::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: 6px;
+}
+.ai-classify {
+  margin-top: 20px;
+}
+.ai-budget {
+  margin-bottom: 14px;
+  color: var(--muted);
+}
+.ai-budget strong {
+  color: var(--ink);
+  font-size: 20px;
+}
+.ai-days input {
+  width: 84px;
+}

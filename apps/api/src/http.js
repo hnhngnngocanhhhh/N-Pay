@@ -1,4 +1,6 @@
 import express from "express";
+import { groqProvider } from "./ai/groq.js";
+import { registerAi } from "./ai/routes.js";
 import { receiptChain, DEVNET } from "./receipt-chain.js";
 import { registerIdentity, diditProvider, drainIdentity } from "./identity.js";
 import {
@@ -34,6 +36,7 @@ export function createApp(
     defer = () => {},
     chain = receiptChain({ seed: null }),
     identity = diditProvider(),
+    groq = groqProvider(),
   } = {},
 ) {
   const app = express();
@@ -51,7 +54,7 @@ export function createApp(
   // Bill photos are parsed only after authentication and have a separate size limit.
   const json = express.json({ limit: "32kb" });
   app.use((req, res, next) =>
-    /^\/api\/groups\/[^/]+\/commands\/trip\.(bill|edit-bill)\/?$/.test(req.path)
+    /^\/api\/groups\/[^/]+\/(commands\/trip\.(bill|edit-bill)|ai\/receipt)\/?$/.test(req.path)
       ? next()
       : json(req, res, next),
   );
@@ -87,6 +90,7 @@ export function createApp(
     next();
   });
   registerIdentity(app, pool, identity);
+  registerAi(app, pool, groq);
   const write = (fn) => async (req, res) => {
     const result = await once(
       pool,
@@ -164,7 +168,7 @@ export function createApp(
         console.warn("Login notification unavailable"),
       ),
     );
-    res.json(await home(pool, req.user));
+    res.json({ ...(await home(pool, req.user)), aiEnabled: Boolean(groq) });
   });
   app.post(
     "/api/profile",

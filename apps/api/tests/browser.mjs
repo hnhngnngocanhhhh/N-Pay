@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { checkTripBrowser } from "./trip-browser.mjs";
+import { testGroq } from "./ai-browser.mjs";
 import { checkAccountBrowser } from "./account-browser.mjs";
 import {testReceiver} from "./sepay-fixture.mjs";
 import { randomUUID } from "node:crypto";
@@ -55,6 +56,7 @@ async function checkScreens(width, height) {
       },
       {
         origins: true,
+        groq: testGroq,
         chain: localTestChain(),
         sepay:[receiver],
         registration: {
@@ -95,6 +97,7 @@ async function checkScreens(width, height) {
     browser = await chromium.launch({
       channel: "chrome",
       headless: true,
+      args: ["--use-fake-device-for-media-stream"],
       ...(process.env.CHROME_PATH
         ? { executablePath: process.env.CHROME_PATH }
         : {}),

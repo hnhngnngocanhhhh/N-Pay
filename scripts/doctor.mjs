@@ -3,6 +3,7 @@ import { parseEnv } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { mailConfigurationIssue } from "../apps/api/src/mail.js";
+import { groqModels } from "../apps/api/src/ai/groq.js";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
 async function readEnv(paths) {
@@ -29,6 +30,10 @@ export async function inspectConfiguration() {
     "apps/web/.env.development.local",
   ]);
   const issues = [];
+  if (web.VITE_GROQ_API_KEY?.trim())
+    issues.push(
+      "Hãy bỏ VITE_GROQ_API_KEY và đặt GROQ_API_KEY trong apps/api/.env.",
+    );
   for (const name of [
     "DATABASE_URL",
     "SUPABASE_URL",
@@ -85,6 +90,46 @@ export async function inspectConfiguration() {
   return issues;
 }
 
+async function checkGroq() {
+  const env = await readEnv(["apps/api/.env"]);
+  const key = env.GROQ_API_KEY?.trim();
+  if (!key) {
+    console.log("Thiếu GROQ_API_KEY trong apps/api/.env.");
+    return false;
+  }
+  try {
+    const response = await fetch("https://api.groq.com/openai/v1/models", {
+      headers: { Authorization: "Bearer " + key },
+      signal: AbortSignal.timeout(10000),
+      redirect: "error",
+    });
+    if (!response.ok) {
+      console.log(
+        "Groq trả về HTTP " +
+          response.status +
+          ". Hãy kiểm tra khóa và hạn mức.",
+      );
+      return false;
+    }
+    const { data } = await response.json();
+    const available = new Set(data.map((model) => model.id));
+    const missing = Object.entries(groqModels(env))
+      .filter(([, model]) => !available.has(model))
+      .map(([role]) => role);
+    if (missing.length) {
+      console.log("Groq chưa liệt kê mô hình cho " + missing.join(", ") + ".");
+      return false;
+    }
+    console.log(
+      "Groq đã nhận khóa và liệt kê đủ mô hình văn bản, ảnh và giọng nói.",
+    );
+    return true;
+  } catch {
+    console.log("Chưa đọc được danh sách mô hình từ Groq.");
+    return false;
+  }
+}
+
 export async function doctor() {
   const issues = await inspectConfiguration();
   console.log("N-Pay · kiểm tra cấu hình cục bộ (không in giá trị bí mật)");
@@ -105,5 +150,9 @@ export async function doctor() {
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-)
-  process.exitCode = (await doctor()) ? 0 : 1;
+) {
+  const success = process.argv.includes("--groq")
+    ? await checkGroq()
+    : await doctor();
+  process.exitCode = success ? 0 : 1;
+}

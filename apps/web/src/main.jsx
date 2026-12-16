@@ -32,6 +32,7 @@ import { Fund, Order, Loans, orderNames } from "./money";
 import { StatementQueue } from "./bank";
 import { Profile, History } from "./system";
 const Landing = lazy(() => import("./landing/Landing"));
+const Assistant = lazy(() => import("./ai/Assistant"));
 import { TripHome, NewTrip, TripOverview, TripDebts } from "./trips/Trips";
 import { BillForm } from "./trips/BillForm";
 import { Bill } from "./trips/Bill";
@@ -96,6 +97,7 @@ function Page({ path, g }) {
   if (root === "profile") return <Profile />;
   if (root === "identity") return <Identity />;
   if (root === "g" && g) {
+    if (section === "ai") return <Assistant />;
     if (g.trip) {
       if (!section) return <TripOverview />;
       if (section === "debts") return <TripDebts />;
@@ -205,6 +207,7 @@ function Workspace({ homeRead, gid, path, uid }) {
               [tr("Quỹ của tôi"), base + "/fund"],
               [tr("Khoản vay"), base + "/loans"],
               [tr("Lịch sử"), base + "/history"],
+              [tr("Trợ lý AI"), base + "/ai"],
             ]
           : [[tr("Tham gia quỹ"), "/join"]]),
       ]
@@ -215,6 +218,7 @@ function Workspace({ homeRead, gid, path, uid }) {
               [tr("Hóa đơn"), base],
               [tr("Công nợ"), base + "/debts"],
               [tr("Tổng kết"), base + "/summary"],
+              [tr("Trợ lý AI"), base + "/ai"],
             ]
           : [[tr("Tham gia chuyến đi"), "/join"]]),
       ];

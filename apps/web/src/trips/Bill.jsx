@@ -12,6 +12,7 @@ import {
 import { funds, time, receiptImage } from "../client";
 import { tr } from "../locale";
 import { BillReminder } from "./BillReminder";
+import { ChoiceDraft } from "../ai/ChoiceDraft";
 import { ReceiptProof } from "./ReceiptProof";
 import { claimedUnits, totalClaimed } from "../../../../shared/trip-items.mjs";
 export const billState = {
@@ -97,6 +98,15 @@ export function Bill({ bill }) {
                 "Chọn món bạn dùng và số suất của mình. Với món dùng chung, tiền được chia đều cho những người chọn.",
               )}
             </p>
+          )}
+          {editing && (
+            <ChoiceDraft
+              bill={bill}
+              apply={({ choices, counts }) => {
+                setChoice(choices);
+                setCounts(counts);
+              }}
+            />
           )}
           <form onSubmit={submitChoice}>
             {bill.items.map((i) => (
